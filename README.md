@@ -34,6 +34,7 @@ To deploy, install the [Firebase CLI](https://firebase.google.com/docs/cli), run
 ## Documentation
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) explains how the toolbox and its tools fit together, including the calculator's engine, its layouts, and deliberate behaviour choices.
+- [docs/ROADMAP.md](docs/ROADMAP.md) lists tool ideas, what each needs, and the suggested order to build them in.
 - [CLAUDE.md](CLAUDE.md) holds the working instructions for this repository, such as commands, code conventions, how to add a tool, and testing steps. [Claude Code](https://claude.com/claude-code) loads it automatically so that each new session works the same way, and it's just as useful for anyone new to the code.
 
 ## Calculator keyboard shortcuts
