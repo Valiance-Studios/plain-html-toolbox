@@ -32,15 +32,21 @@ export function renderNoteList(
       const button = item.querySelector<HTMLButtonElement>('.notepad__note');
       if (button) {
         button.dataset.noteId = note.id;
-        if (note.id === currentId) button.setAttribute('aria-current', 'true');
+        if (note.id === currentId) {
+          button.setAttribute('aria-current', 'true');
+        }
       }
 
       item.querySelectorAll<SVGElement>('[data-mode]').forEach((icon) => {
-        if (icon.dataset.mode !== note.mode) icon.remove();
+        if (icon.dataset.mode !== note.mode) {
+          icon.remove();
+        }
       });
 
       const title = item.querySelector('.notepad__note-title');
-      if (title) title.textContent = note.title;
+      if (title) {
+        title.textContent = note.title;
+      }
 
       const time = item.querySelector<HTMLTimeElement>('.notepad__note-time');
       if (time) {

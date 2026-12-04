@@ -1,3 +1,4 @@
+import {requireElement} from '@lib/dom';
 import {addLightDismissFallback} from '@shell/lightDismiss';
 
 export interface DialogAction {
@@ -17,15 +18,6 @@ export interface DialogContent {
    * The buttons, in order. The first has focus when the dialog opens, so make it the safe choice.
    */
   readonly actions: readonly DialogAction[];
-}
-
-function requireElement<T extends Element>(root: ParentNode, selector: string): T {
-  const element = root.querySelector<T>(selector);
-  if (!element) {
-    throw new Error(`Cannot set up the notepad's dialog: "${selector}" query returned null.`);
-  }
-
-  return element;
 }
 
 /**
@@ -78,6 +70,8 @@ export class ConfirmDialog {
   }
 
   close(): void {
-    if (this.dialog.open) this.dialog.close();
+    if (this.dialog.open) {
+      this.dialog.close();
+    }
   }
 }

@@ -47,7 +47,9 @@ describe('Notepad', () => {
     backend.records.get(`notepad:note:${String(id)}`) as Note | undefined;
 
   const seedNotes = (...notes: Note[]): void => {
-    for (const note of notes) backend.records.set(`notepad:note:${note.id}`, note);
+    for (const note of notes) {
+      backend.records.set(`notepad:note:${note.id}`, note);
+    }
     backend.records.set(
       'notepad:notes',
       notes.map((note) => ({
@@ -112,7 +114,9 @@ describe('Notepad', () => {
       this.open = true;
     };
     HTMLDialogElement.prototype.close = function (this: HTMLDialogElement, returnValue?: string) {
-      if (returnValue !== undefined) this.returnValue = returnValue;
+      if (returnValue !== undefined) {
+        this.returnValue = returnValue;
+      }
       this.open = false;
       this.dispatchEvent(new Event('close'));
     };

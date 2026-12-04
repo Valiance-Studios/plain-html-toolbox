@@ -2,6 +2,8 @@ import type {MountedTool} from '@tools/types';
 import type {CalculatorMode} from './calculatorUIClass';
 
 import './calculator.css';
+import {requireElement} from '@lib/dom';
+import {choiceOption} from '@tools/choiceOption';
 import markup from './calculator.html?raw';
 import {Calculator} from './calculatorClass';
 import {CalculatorUI} from './calculatorUIClass';
@@ -14,25 +16,18 @@ const VIEW_CHOICES: readonly {value: CalculatorMode; label: string}[] = [
 export function mount(host: HTMLElement): MountedTool {
   host.innerHTML = markup;
 
-  const root = host.querySelector<HTMLElement>('.calculator');
-  if (!root) {
-    throw new Error('Cannot mount the calculator: its markup has no ".calculator" element.');
-  }
-
+  const root = requireElement<HTMLElement>(host, '.calculator');
   const ui = new CalculatorUI(new Calculator(), root);
 
   return {
     options: [
-      {
+      choiceOption({
         id: 'view',
         label: 'View',
         choices: VIEW_CHOICES,
         value: () => ui.getMode(),
-        select: (value) => {
-          const choice = VIEW_CHOICES.find((candidate) => candidate.value === value);
-          if (choice) ui.setMode(choice.value);
-        },
-      },
+        select: (mode) => ui.setMode(mode),
+      }),
     ],
     destroy: () => ui.destroy(),
   };

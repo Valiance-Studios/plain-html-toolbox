@@ -45,7 +45,9 @@ async function unlessDismissed<T>(pick: () => Promise<T>): Promise<T | null> {
   try {
     return await pick();
   } catch (error) {
-    if (isDismissal(error)) return null;
+    if (isDismissal(error)) {
+      return null;
+    }
     throw error;
   }
 }
@@ -82,7 +84,9 @@ export function createFileAccess(win: Window = window): FileAccess {
       },
       async save(contents, suggestedName, types) {
         const handle = await unlessDismissed(() => win.showSaveFilePicker({suggestedName, types}));
-        if (!handle) return false;
+        if (!handle) {
+          return false;
+        }
 
         const writable = await handle.createWritable();
         await writable.write(contents);

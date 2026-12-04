@@ -24,6 +24,7 @@ export default defineConfig({
       'no-unused-expressions': 'error',
       'prefer-const': 'error',
       'no-var': 'error',
+      curly: ['error', 'all'],
       'typescript/no-explicit-any': 'error',
       'typescript/no-non-null-asserted-optional-chain': 'error',
       'typescript/consistent-type-imports': ['error', {prefer: 'type-imports', fixStyle: 'separate-type-imports'}],

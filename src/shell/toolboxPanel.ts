@@ -1,28 +1,18 @@
 import type {ToolOption} from '@tools/types';
-import type {ColorScheme, ColorSchemeController, ColorSchemePreference} from './colorScheme';
+import type {ColorScheme, ColorSchemeController} from './colorScheme';
 import type {Toolbox} from './toolbox';
 
+import {requireElement} from '@lib/dom';
+import {isOneOf} from '@lib/guards';
+import {COLOR_SCHEME_PREFERENCES} from './colorScheme';
 import {addLightDismissFallback} from './lightDismiss';
 import {toolPath} from './toolbox';
-
-function requireElement<T extends Element>(root: ParentNode, selector: string): T {
-  const element = root.querySelector<T>(selector);
-  if (!element) {
-    throw new Error(`Cannot set up the toolbox panel: "${selector}" query returned null.`);
-  }
-
-  return element;
-}
 
 // Matches the Light and Dark choices beside the System one.
 const COLOR_SCHEME_NAMES: Record<ColorScheme, string> = {
   light: 'Light',
   dark: 'Dark',
 };
-
-function isColorSchemePreference(value: string): value is ColorSchemePreference {
-  return value === 'system' || value === 'light' || value === 'dark';
-}
 
 /**
  * The toolbox's modal panel: the tool list, the current tool's options, and the theme.
@@ -144,7 +134,7 @@ export class ToolboxPanel {
 
     fieldset.addEventListener('change', (event) => {
       const {value} = event.target as HTMLInputElement;
-      if (isColorSchemePreference(value)) {
+      if (isOneOf(COLOR_SCHEME_PREFERENCES, value)) {
         this.colorScheme.setPreference(value);
       }
     });

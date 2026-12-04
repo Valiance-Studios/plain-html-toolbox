@@ -3,8 +3,14 @@
  * Nothing here touches the DOM, so the renderer and the tests share it.
  */
 
+import {isOneOf} from '@lib/guards';
+
 export const INK_COLORS = ['ink', 'red', 'blue', 'green'] as const;
 export type InkColor = (typeof INK_COLORS)[number];
+
+export function isInkColor(value: unknown): value is InkColor {
+  return isOneOf(INK_COLORS, value);
+}
 
 /**
  * Colours resolved for the current theme, such as `rgb(29, 29, 31)` for `ink` in the light theme.
@@ -24,10 +30,12 @@ export interface Stroke {
 export const POINT_SIZE = 3;
 
 export function isStroke(value: unknown): value is Stroke {
-  if (typeof value !== 'object' || value === null) return false;
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
   const {color, points} = value as Record<string, unknown>;
   return (
-    INK_COLORS.includes(color as InkColor) &&
+    isInkColor(color) &&
     Array.isArray(points) &&
     points.length >= POINT_SIZE &&
     points.length % POINT_SIZE === 0 &&
@@ -55,7 +63,9 @@ export const BASE_WIDTH = 3;
  * of a pencil lead.
  */
 export function pointWidth(sample: PenSample, base = BASE_WIDTH): number {
-  if (sample.pointerType !== 'pen') return base;
+  if (sample.pointerType !== 'pen') {
+    return base;
+  }
 
   const pressure = Math.min(Math.max(sample.pressure, 0), 1);
   const altitude = sample.altitudeAngle ?? Math.PI / 2;
@@ -101,7 +111,9 @@ const midpoint = (a: Point, b: Point): Point => ({
  */
 export function strokeSegments(points: readonly number[]): Segment[] {
   const count = pointCount(points);
-  if (count < 2) return [];
+  if (count < 2) {
+    return [];
+  }
 
   const segments: Segment[] = [];
   let start = pointAt(points, 0);
@@ -134,7 +146,9 @@ export function strokeHits(stroke: Stroke, x: number, y: number, radius: number)
   for (let index = 0; index < count; index++) {
     const current = pointAt(stroke.points, index);
     const previous = index > 0 ? pointAt(stroke.points, index - 1) : current;
-    if (distanceToSegment(x, y, previous, current) <= radius + current.width / 2) return true;
+    if (distanceToSegment(x, y, previous, current) <= radius + current.width / 2) {
+      return true;
+    }
   }
 
   return false;

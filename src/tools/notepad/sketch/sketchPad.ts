@@ -1,9 +1,10 @@
 import type {SketchRenderer} from './renderer';
 import type {InkColor, Palette, Stroke} from './strokes';
 
-import {INK_COLORS, pointWidth, POINT_SIZE, strokeHits} from './strokes';
+import {INK_COLORS, isInkColor, pointWidth, POINT_SIZE, strokeHits} from './strokes';
 
-export type SketchTool = 'pen' | 'eraser';
+export const SKETCH_TOOLS = ['pen', 'eraser'] as const;
+export type SketchTool = (typeof SKETCH_TOOLS)[number];
 
 export interface SketchPadElements {
   /**
@@ -28,10 +29,6 @@ const ERASER_RADIUS = 10;
  * Samples closer together than this add nothing visible, only storage.
  */
 const MIN_POINT_DISTANCE = 0.75;
-
-function isInkColor(value: string | undefined): value is InkColor {
-  return INK_COLORS.includes(value as InkColor);
-}
 
 /**
  * Drawing with a pen, a finger, or a mouse, through Pointer Events.
@@ -95,14 +92,18 @@ export class SketchPad {
 
   undo(): void {
     const previous = this.past.pop();
-    if (!previous) return;
+    if (!previous) {
+      return;
+    }
     this.future.push(this.strokes);
     this.replace(previous);
   }
 
   redo(): void {
     const next = this.future.pop();
-    if (!next) return;
+    if (!next) {
+      return;
+    }
     this.past.push(this.strokes);
     this.replace(next);
   }
@@ -119,7 +120,9 @@ export class SketchPad {
   }
 
   clear(): void {
-    if (this.strokes.length === 0) return;
+    if (this.strokes.length === 0) {
+      return;
+    }
     this.commit([]);
   }
 
@@ -147,11 +150,15 @@ export class SketchPad {
 
   private readPalette(): Palette {
     const colors = {} as Record<InkColor, string>;
-    for (const color of INK_COLORS) colors[color] = 'currentColor';
+    for (const color of INK_COLORS) {
+      colors[color] = 'currentColor';
+    }
 
     for (const swatch of this.elements.swatches) {
       const name = swatch.dataset.color;
-      if (isInkColor(name)) colors[name] = getComputedStyle(swatch).color || colors[name];
+      if (isInkColor(name)) {
+        colors[name] = getComputedStyle(swatch).color || colors[name];
+      }
     }
     return colors;
   }
@@ -159,10 +166,14 @@ export class SketchPad {
   private watchSize(): void {
     const {surface} = this.elements;
     const win = surface.ownerDocument.defaultView;
-    if (!win || !('ResizeObserver' in win)) return;
+    if (!win || !('ResizeObserver' in win)) {
+      return;
+    }
 
     this.resizeObserver = new win.ResizeObserver(([entry]) => {
-      if (!entry) return;
+      if (!entry) {
+        return;
+      }
       const {inlineSize, blockSize} = entry.contentBoxSize[0] ?? {inlineSize: 0, blockSize: 0};
       this.resize(inlineSize, blockSize, win.devicePixelRatio || 1);
     });
@@ -180,9 +191,15 @@ export class SketchPad {
   }
 
   private start(event: PointerEvent): void {
-    if (this.active || (event.pointerType === 'mouse' && event.button !== 0)) return;
-    if (event.pointerType === 'pen') this.penSeen = true;
-    if (event.pointerType === 'touch' && this.penSeen) return;
+    if (this.active || (event.pointerType === 'mouse' && event.button !== 0)) {
+      return;
+    }
+    if (event.pointerType === 'pen') {
+      this.penSeen = true;
+    }
+    if (event.pointerType === 'touch' && this.penSeen) {
+      return;
+    }
 
     event.preventDefault();
     this.elements.input.setPointerCapture?.(event.pointerId);
@@ -202,7 +219,9 @@ export class SketchPad {
   }
 
   private move(event: PointerEvent): void {
-    if (event.pointerId !== this.active?.pointerId) return;
+    if (event.pointerId !== this.active?.pointerId) {
+      return;
+    }
 
     const coalesced = event.getCoalescedEvents?.() ?? [];
     this.addSamples(coalesced.length > 0 ? coalesced : [event]);
@@ -214,18 +233,25 @@ export class SketchPad {
 
   private finish(event: PointerEvent): void {
     const active = this.active;
-    if (event.pointerId !== active?.pointerId) return;
+    if (event.pointerId !== active?.pointerId) {
+      return;
+    }
 
     this.cancelStroke();
 
     if (this.tool === 'eraser') {
       // The sweep erased nothing, so it isn't an undo step.
-      if (this.past.at(-1) === this.strokes) this.past.pop();
-      else this.onChange();
+      if (this.past.at(-1) === this.strokes) {
+        this.past.pop();
+      } else {
+        this.onChange();
+      }
       return;
     }
 
-    if (active.points.length === 0) return;
+    if (active.points.length === 0) {
+      return;
+    }
     const stroke: Stroke = {color: this.color, points: active.points};
     this.commit([...this.strokes, stroke], stroke);
   }
@@ -243,14 +269,18 @@ export class SketchPad {
 
   private toPoints(samples: readonly PointerEvent[]): number[] {
     const origin = this.active?.origin;
-    if (!origin) return [];
+    if (!origin) {
+      return [];
+    }
 
     return samples.flatMap((sample) => [sample.clientX - origin.left, sample.clientY - origin.top, pointWidth(sample)]);
   }
 
   private addSamples(samples: readonly PointerEvent[]): void {
     const active = this.active;
-    if (!active) return;
+    if (!active) {
+      return;
+    }
 
     const points = this.toPoints(samples);
     for (let offset = 0; offset < points.length; offset += POINT_SIZE) {
@@ -273,24 +303,32 @@ export class SketchPad {
       active.points.push(x, y, width);
     }
 
-    if (this.tool === 'pen') this.requestFrame();
+    if (this.tool === 'pen') {
+      this.requestFrame();
+    }
   }
 
   private eraseAt(x: number, y: number): void {
     const kept = this.strokes.filter((stroke) => !strokeHits(stroke, x, y, ERASER_RADIUS));
-    if (kept.length === this.strokes.length) return;
+    if (kept.length === this.strokes.length) {
+      return;
+    }
 
     this.strokes = kept;
     this.renderer.drawAll(this.strokes, this.palette);
   }
 
   private requestFrame(): void {
-    if (this.frame) return;
+    if (this.frame) {
+      return;
+    }
 
     this.frame = requestAnimationFrame(() => {
       this.frame = 0;
       const active = this.active;
-      if (!active) return;
+      if (!active) {
+        return;
+      }
       this.renderer.drawLive({color: this.color, points: active.points}, active.predicted, this.palette);
     });
   }
@@ -304,8 +342,11 @@ export class SketchPad {
     this.future = [];
     this.strokes = strokes;
 
-    if (added) this.renderer.drawFinished(added, this.palette);
-    else this.renderer.drawAll(this.strokes, this.palette);
+    if (added) {
+      this.renderer.drawFinished(added, this.palette);
+    } else {
+      this.renderer.drawAll(this.strokes, this.palette);
+    }
 
     this.onChange();
   }

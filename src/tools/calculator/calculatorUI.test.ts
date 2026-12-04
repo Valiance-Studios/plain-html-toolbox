@@ -22,7 +22,9 @@ describe('CalculatorUI Integration', () => {
 
   const byId = (id: string): HTMLButtonElement => {
     const element = host.querySelector<HTMLButtonElement>(`#${id}`);
-    if (!element) throw new Error(`No #${id} in calculator.html`);
+    if (!element) {
+      throw new Error(`No #${id} in calculator.html`);
+    }
     return element;
   };
 
@@ -69,7 +71,9 @@ describe('CalculatorUI Integration', () => {
   describe('View option', () => {
     const viewOption = () => {
       const option = tool.options.find((candidate) => candidate.id === 'view');
-      if (!option) throw new Error('The calculator has no view option');
+      if (!option) {
+        throw new Error('The calculator has no view option');
+      }
       return option;
     };
 

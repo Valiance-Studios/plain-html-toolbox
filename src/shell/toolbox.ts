@@ -26,10 +26,14 @@ export function resolveInitialTool(
   lastToolId: string | null,
 ): ToolDefinition {
   const fromPath = toolForPath(tools, pathname);
-  if (fromPath) return fromPath;
+  if (fromPath) {
+    return fromPath;
+  }
 
   const last = tools.find((tool) => tool.id === lastToolId);
-  if (last) return last;
+  if (last) {
+    return last;
+  }
 
   const [first] = tools;
   if (!first) {
@@ -124,13 +128,19 @@ export class Toolbox {
 
   private listenForNavigation(): void {
     const navigation = this.win.navigation;
-    if (!navigation) return;
+    if (!navigation) {
+      return;
+    }
 
     navigation.addEventListener('navigate', (event) => {
-      if (!event.canIntercept || event.hashChange || event.downloadRequest !== null || event.formData) return;
+      if (!event.canIntercept || event.hashChange || event.downloadRequest !== null || event.formData) {
+        return;
+      }
 
       const tool = toolForPath(this.tools, new URL(event.destination.url).pathname);
-      if (!tool) return;
+      if (!tool) {
+        return;
+      }
 
       event.intercept({
         handler: () => this.show(tool, {animate: true, moveFocus: true}),
@@ -142,7 +152,9 @@ export class Toolbox {
     tool: ToolDefinition,
     {animate, moveFocus}: {animate: boolean; moveFocus: boolean},
   ): Promise<void> {
-    if (this.active?.tool === tool) return;
+    if (this.active?.tool === tool) {
+      return;
+    }
 
     // A later switch replaces this one if it arrives while this tool is still loading.
     const request = ++this.request;
@@ -154,7 +166,9 @@ export class Toolbox {
       console.error(`Couldn't load the ${tool.name} tool.`, error);
     }
 
-    if (request !== this.request) return;
+    if (request !== this.request) {
+      return;
+    }
 
     await this.swap(animate, () => {
       this.active?.mounted?.destroy();
@@ -166,7 +180,9 @@ export class Toolbox {
       this.elements.stage.append(host);
 
       this.active = {tool, mounted: module ? this.mountInto(module, tool, host) : null};
-      if (!this.active.mounted) this.renderLoadError(tool, host);
+      if (!this.active.mounted) {
+        this.renderLoadError(tool, host);
+      }
 
       this.elements.title.textContent = tool.name;
       this.win.document.title = `${tool.name} · ${APP_NAME}`;

@@ -32,7 +32,7 @@ import type {AngleUnit} from './scientificFunctions';
 import {OPERATORS} from './operators';
 ```
 
-Use the path aliases `@shell/*` and `@tools/*` to reach across areas, and relative imports within a tool.
+Use the path aliases `@lib/*`, `@shell/*`, and `@tools/*` to reach across areas, and relative imports within a tool. Helpers that aren't specific to the shell or a tool, such as `requireElement` and `isOneOf`, go in `lib/`.
 
 ### CSS
 
@@ -57,7 +57,7 @@ Check [docs/ROADMAP.md](docs/ROADMAP.md) for planned tools and the shell work th
 
 1. Create `src/tools/<id>/` with `index.ts` exporting `mount(host, context): MountedTool`, its markup in `<id>.html` (imported with `?raw`), its stylesheet in `<id>.css` (imported by `index.ts`), and a 24 × 24 `icon.svg` that uses `currentColor`.
 2. Remove every listener in `destroy()`, including those on `window` and `document`. An `AbortController` shared by all of them makes this one call.
-3. Return any settings the panel should show as `options`.
+3. Return any settings the panel should show as `options`, built with `choiceOption` from `@tools/choiceOption`.
 4. Keep data with `context.store`, never with IndexedDB or `localStorage` directly, so the storage backend stays swappable. Save as the data changes, and start any pending save in `destroy()`, which can't be awaited. Use `context.files` to open and save files.
 5. Add the tool to `TOOLS` in `src/tools/registry.ts`, and to the table in `README.md`. Its `id` becomes its URL path and its stored value, so don't change it once published.
 6. Add tests next to it that mount its real markup, passing a store over `createMemoryBackend()` from `@shell/testDoubles`.
@@ -98,6 +98,6 @@ These are existing behaviours, left alone so far. Don't fix them as a side effec
 
 - The calculator sets no `font-family`, so its display uses the browser's default serif font while its keys use the system font. The shell's bar and panel use the system UI font.
 - The expression line repeats the primary display while the first number is typed, and stays empty while a new number is typed after a result.
-- `lib/error.ts` and the `@lib/*` path alias aren't used yet.
+- `lib/error.ts` isn't used yet.
 - Two tabs editing the same note at once each save their own version, and the last save wins.
 - At the smallest phone sizes (320×568 in the scientific view, and landscape phones about 350px tall or less), the bar leaves too little height for the calculator's minimum key sizes, so its keys scroll under the sticky display.

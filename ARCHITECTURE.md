@@ -45,9 +45,12 @@ flowchart LR
 | `src/shell/testDoubles.ts`      | The in-memory backend and stand-in file access for tests, since jsdom has neither IndexedDB nor file pickers.                                                                                                                                   |
 | `src/shell/toolbox.css`         | The cascade layers, theme tokens, and the shell's layout.                                                                                                                                                                                       |
 | `src/tools/types.ts`            | The contract between the shell and its tools.                                                                                                                                                                                                   |
+| `src/tools/choiceOption.ts`     | Builds a tool option from a list of choices, passing on only values among them.                                                                                                                                                                 |
 | `src/tools/registry.ts`         | Every tool, in panel order. The first is the default.                                                                                                                                                                                           |
 | `src/tools/calculator/`         | The calculator. See [The calculator](#the-calculator).                                                                                                                                                                                          |
 | `src/tools/notepad/`            | The notepad. See [The notepad](#the-notepad).                                                                                                                                                                                                   |
+| `lib/dom.ts`                    | `requireElement`, which finds an element in the app's own markup or throws, naming the selector.                                                                                                                                                |
+| `lib/guards.ts`                 | `isOneOf`, which checks that a value, such as a stored setting or a radio button's value, is one of a list.                                                                                                                                     |
 | `lib/error.ts`                  | `wrapError` helper, reachable through the `@lib/*` path alias. Nothing uses it yet.                                                                                                                                                             |
 | `public/`                       | Files copied to the site as they are. `favicon.svg` is the icon's source, and `favicon-32.png` and `apple-touch-icon.png` are renders of it for browsers that need PNG. iOS adds its own rounded corners, so the touch icon has square corners. |
 | `.claude/skills/`               | Google Chrome's Modern Web Guidance skill for Claude Code, installed with `npx modern-web-guidance@latest install`. `skills-lock.json` records its version.                                                                                     |
@@ -296,13 +299,13 @@ flowchart LR
   pad -- "strokes" --> ui["NotepadUI"]
   ui -- "update(strokes)" --> library["NoteLibrary"]
   pad -- "drawAll, drawFinished, drawLive" --> renderer["SketchRenderer"]
-  renderer -. "today" .-> canvas["2D canvas<br/>finished layer + desynchronized live layer"]
+  renderer -. "today" .-> canvas["2D canvas<br/>finished layer + live layer"]
   renderer -. "could be" .-> gpu["WebGPU"]
   swatches["Swatches<br/>light-dark() ink colours"] -- "palette" --> pad
 ```
 
 - **Strokes** are a colour name and flat `x, y, width` triples, in CSS pixels from the sketch's top left. A pen's width follows its pressure and widens as it tilts. Mice and fingers draw at the base width.
-- **Low latency:** every sample between frames counts (`getCoalescedEvents()`), the line is drawn slightly ahead of the pen where the browser predicts (`getPredictedEvents()`), and each frame redraws only the stroke being drawn, on a separate canvas with a `desynchronized` context. Finished strokes go on the canvas beneath.
+- **Low latency:** every sample between frames counts (`getCoalescedEvents()`), the line is drawn slightly ahead of the pen where the browser predicts (`getPredictedEvents()`), and each frame redraws only the stroke being drawn, on a separate canvas. Finished strokes go on the canvas beneath. The live canvas doesn't use a `desynchronized` context: Chrome on Windows shows one as an opaque overlay, which blacked out the sketch.
 - **Palm rejection:** once a pen has drawn, touches are ignored, so a hand resting on the screen doesn't draw. One pointer draws at a time. The canvas has `touch-action: none`, so drawing doesn't scroll or zoom the page.
 - **The eraser** removes whole strokes it touches. A sweep is one undo step. Undo and redo keep snapshots of the stroke list, which share the strokes, since strokes never change once drawn. Opening another note forgets the history.
 - **Colours** are stored as names (`ink`, `red`, `blue`, `green`), not values. The swatches' `light-dark()` colours give each name its value, so a sketch redraws in the other theme's colours when the theme changes, whether through the system or the panel.
