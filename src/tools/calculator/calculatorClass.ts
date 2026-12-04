@@ -38,7 +38,9 @@ export class Calculator {
   }
 
   public delete(): void {
-    if (this.shouldResetScreen) return;
+    if (this.shouldResetScreen) {
+      return;
+    }
 
     // A lone digit, with or without its sign, has nothing left once removed
     if (/^-?.$/.test(this.currentOperand) || this.currentOperand === 'Error') {
@@ -57,7 +59,9 @@ export class Calculator {
     }
 
     // Prevent multiple decimals
-    if (numberString === '.' && this.currentOperand.includes('.')) return;
+    if (numberString === '.' && this.currentOperand.includes('.')) {
+      return;
+    }
 
     if (this.currentOperand === '0' && numberString !== '.') {
       // Multi-digit keys like '00' must not leave leading zeros behind
@@ -68,7 +72,9 @@ export class Calculator {
   }
 
   public chooseOperation(operation: Operation): void {
-    if (this.currentOperand === 'Error') return;
+    if (this.currentOperand === 'Error') {
+      return;
+    }
 
     // Pressing a second operator in a row replaces the first (e.g., 2 + 3 × +)
     if (this.innermostOperation() && !this.hasSecondOperand()) {
@@ -78,7 +84,9 @@ export class Calculator {
     // Anything that binds at least as tightly can be resolved now: "2 + 3 × 4 +"
     // collapses to "14 +", while "2 + 3 ×" has to wait for its right-hand side.
     const {precedence, isRightAssociative} = OPERATORS[operation];
-    if (!this.reducePending(isRightAssociative ? precedence + 1 : precedence)) return;
+    if (!this.reducePending(isRightAssociative ? precedence + 1 : precedence)) {
+      return;
+    }
 
     this.pending.push({operand: this.currentOperand, operation});
     this.lastOperation = null;
@@ -89,7 +97,9 @@ export class Calculator {
   }
 
   public compute(): void {
-    if (this.currentOperand === 'Error') return;
+    if (this.currentOperand === 'Error') {
+      return;
+    }
 
     // Parentheses left open around the current operand have nothing more to group
     while (this.pending.at(-1) === OPEN_PAREN) {
@@ -111,7 +121,9 @@ export class Calculator {
 
     // Each pass resolves up to the next open parenthesis, which is then discarded
     while (this.pending.length > 0) {
-      if (!this.reducePending(0)) return;
+      if (!this.reducePending(0)) {
+        return;
+      }
       this.pending.pop();
     }
 
@@ -132,7 +144,9 @@ export class Calculator {
 
     if (isValueEntered) {
       this.chooseOperation('*');
-      if (this.currentOperand === 'Error') return;
+      if (this.currentOperand === 'Error') {
+        return;
+      }
     }
 
     this.pending.push(OPEN_PAREN);
@@ -148,8 +162,12 @@ export class Calculator {
    * Resolves the innermost group into the current operand, if a group is open.
    */
   public closeParenthesis(): void {
-    if (this.currentOperand === 'Error' || !this.pending.includes(OPEN_PAREN)) return;
-    if (!this.reducePending(0)) return;
+    if (this.currentOperand === 'Error' || !this.pending.includes(OPEN_PAREN)) {
+      return;
+    }
+    if (!this.reducePending(0)) {
+      return;
+    }
 
     this.pending.pop();
     this.setComputedOperand(this.currentOperand);
@@ -159,7 +177,9 @@ export class Calculator {
    * Applies a function to the current number straight away, like '%' and '+/-'.
    */
   public applyFunction(scientificFunction: ScientificFunction): void {
-    if (this.currentOperand === 'Error') return;
+    if (this.currentOperand === 'Error') {
+      return;
+    }
 
     const result = SCIENTIFIC_FUNCTIONS[scientificFunction](parseFloat(this.currentOperand), this.angleUnit);
 
@@ -196,7 +216,9 @@ export class Calculator {
    * divided by 100 (50% is 0.5, and 200 x 10% multiplies by 0.1).
    */
   public percent(): void {
-    if (this.currentOperand === 'Error') return;
+    if (this.currentOperand === 'Error') {
+      return;
+    }
 
     const fraction = parseFloat(this.currentOperand) / 100;
     const innermost = this.innermostOperation();
@@ -207,7 +229,9 @@ export class Calculator {
   }
 
   public invertSign(): void {
-    if (this.currentOperand === 'Error' || this.currentOperand === '0') return;
+    if (this.currentOperand === 'Error' || this.currentOperand === '0') {
+      return;
+    }
 
     if (this.currentOperand.startsWith('-')) {
       this.currentOperand = this.currentOperand.slice(1);
@@ -317,7 +341,9 @@ export class Calculator {
    */
   private formatResult(value: number): string {
     // Scaling a value this large up by 1e12 could overflow, and it has no fraction to tidy
-    if (Math.abs(value) >= 1e15) return String(value);
+    if (Math.abs(value) >= 1e15) {
+      return String(value);
+    }
 
     const rounded = Math.round((value + Number.EPSILON) * 1e12) / 1e12;
 

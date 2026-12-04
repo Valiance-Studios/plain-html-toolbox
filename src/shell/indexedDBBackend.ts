@@ -29,7 +29,9 @@ export function createIndexedDBBackend(factory: () => IDBFactory = () => window.
   let connection: Promise<IDBDatabase> | null = null;
 
   const connect = (): Promise<IDBDatabase> => {
-    if (connection) return connection;
+    if (connection) {
+      return connection;
+    }
 
     const request = factory().open(DATABASE_NAME, DATABASE_VERSION);
     request.addEventListener('upgradeneeded', () => {

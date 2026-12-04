@@ -67,12 +67,14 @@ export function paintStroke(target: CanvasRenderingContext2D, stroke: Stroke, pa
 
 /**
  * Two stacked canvases: `finished` holds the kept strokes, and `live` holds only the stroke being drawn, so each
- * frame redraws one stroke rather than the whole sketch. `live` asks for a desynchronized context, which lets the
- * browser show it without waiting for the rest of the page, cutting the delay behind the pen.
+ * frame redraws one stroke rather than the whole sketch.
+ *
+ * `live` mustn't ask for a `desynchronized` context. Chrome on Windows shows one as an opaque overlay, so its clear
+ * pixels show as black and hide the finished strokes beneath it.
  */
 export function createCanvasRenderer(finished: HTMLCanvasElement, live: HTMLCanvasElement): SketchRenderer {
   const finishedContext = context(finished);
-  const liveContext = context(live, {desynchronized: true});
+  const liveContext = context(live);
   let size = {width: 0, height: 0, pixelRatio: 1};
 
   const clear = (target: CanvasRenderingContext2D): void => {
@@ -93,14 +95,18 @@ export function createCanvasRenderer(finished: HTMLCanvasElement, live: HTMLCanv
     },
     drawAll(strokes, palette) {
       clear(finishedContext);
-      for (const stroke of strokes) paintStroke(finishedContext, stroke, palette);
+      for (const stroke of strokes) {
+        paintStroke(finishedContext, stroke, palette);
+      }
     },
     drawFinished(stroke, palette) {
       paintStroke(finishedContext, stroke, palette);
     },
     drawLive(stroke, predicted, palette) {
       clear(liveContext);
-      if (!stroke) return;
+      if (!stroke) {
+        return;
+      }
       paintStroke(liveContext, {...stroke, points: [...stroke.points, ...predicted]}, palette);
     },
   };
@@ -118,7 +124,9 @@ export function strokesToPng(
   pixelRatio: number,
 ): Promise<Blob | null> {
   const bounds = strokeBounds(strokes);
-  if (!bounds) return Promise.resolve(null);
+  if (!bounds) {
+    return Promise.resolve(null);
+  }
 
   const canvas = doc.createElement('canvas');
   canvas.width = Math.ceil((bounds.width + EXPORT_MARGIN * 2) * pixelRatio);
@@ -135,7 +143,9 @@ export function strokesToPng(
     (EXPORT_MARGIN - bounds.x) * pixelRatio,
     (EXPORT_MARGIN - bounds.y) * pixelRatio,
   );
-  for (const stroke of strokes) paintStroke(target, stroke, palette);
+  for (const stroke of strokes) {
+    paintStroke(target, stroke, palette);
+  }
 
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
 }

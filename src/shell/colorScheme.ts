@@ -1,9 +1,14 @@
 import type {PreferenceStore} from './storage';
 
+import {requireElement} from '@lib/dom';
+import {isOneOf} from '@lib/guards';
 import {STORAGE_KEYS} from './storage';
 
-export type ColorScheme = 'light' | 'dark';
-export type ColorSchemePreference = ColorScheme | 'system';
+const COLOR_SCHEMES = ['light', 'dark'] as const;
+export type ColorScheme = (typeof COLOR_SCHEMES)[number];
+
+export const COLOR_SCHEME_PREFERENCES = ['system', ...COLOR_SCHEMES] as const;
+export type ColorSchemePreference = (typeof COLOR_SCHEME_PREFERENCES)[number];
 
 const META_CONTENT: Record<ColorSchemePreference, string> = {
   system: 'light dark',
@@ -28,10 +33,7 @@ export class ColorSchemeController {
 
   constructor(store: PreferenceStore, win: Window = window) {
     const doc = win.document;
-    const meta = doc.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
-    if (!meta) {
-      throw new Error('Cannot manage the colour scheme: the page has no <meta name="color-scheme">.');
-    }
+    const meta = requireElement<HTMLMetaElement>(doc, 'meta[name="color-scheme"]');
 
     this.store = store;
     this.doc = doc;
@@ -53,7 +55,7 @@ export class ColorSchemeController {
 
   preference(): ColorSchemePreference {
     const stored = this.store.get(STORAGE_KEYS.colorScheme);
-    return stored === 'light' || stored === 'dark' ? stored : 'system';
+    return isOneOf(COLOR_SCHEMES, stored) ? stored : 'system';
   }
 
   systemScheme(): ColorScheme {

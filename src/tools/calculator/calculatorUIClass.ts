@@ -2,6 +2,8 @@ import type {Calculator} from './calculatorClass';
 import type {Operation} from './operators';
 import type {ScientificConstant, ScientificFunction} from './scientificFunctions';
 
+import {requireElement} from '@lib/dom';
+
 export type CalculatorMode = 'basic' | 'scientific';
 
 interface CalculatorInput {
@@ -90,13 +92,7 @@ export class CalculatorUI {
   }
 
   private requireElement(id: string): HTMLElement {
-    const element = this.root.querySelector<HTMLElement>(`#${id}`);
-
-    if (!element) {
-      throw new Error(`Cannot initialize CalculatorUI: "#${id}" query returned null.`);
-    }
-
-    return element;
+    return requireElement(this.root, `#${id}`);
   }
 
   private initEventListeners(): void {
@@ -106,7 +102,9 @@ export class CalculatorUI {
       'click',
       (event: Event) => {
         const target = (event.target as HTMLElement).closest('button');
-        if (!target) return;
+        if (!target) {
+          return;
+        }
         this.handleInput(target.dataset.type, target.value);
       },
       {signal},

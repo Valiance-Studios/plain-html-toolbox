@@ -70,7 +70,9 @@ describe('createIndexedDBBackend', () => {
   it('should reject when IndexedDB is unavailable, and try again on the next use', async () => {
     let blocked = true;
     const backend = createIndexedDBBackend(() => {
-      if (blocked) throw new DOMException('Site data is blocked', 'SecurityError');
+      if (blocked) {
+        throw new DOMException('Site data is blocked', 'SecurityError');
+      }
       return factory;
     });
 

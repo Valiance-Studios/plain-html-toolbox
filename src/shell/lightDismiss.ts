@@ -3,7 +3,9 @@
  * Esc and the dialog's own buttons still close it without this.
  */
 export function addLightDismissFallback(dialog: HTMLDialogElement, signal?: AbortSignal): void {
-  if ('closedBy' in HTMLDialogElement.prototype) return;
+  if ('closedBy' in HTMLDialogElement.prototype) {
+    return;
+  }
 
   // The pointer position, not the event target: the dialog is also the target for its own padding.
   const isOutside = (event: PointerEvent): boolean => {
@@ -24,7 +26,9 @@ export function addLightDismissFallback(dialog: HTMLDialogElement, signal?: Abor
   dialog.addEventListener(
     'pointerup',
     (event) => {
-      if (pressedOutside && isOutside(event)) dialog.close();
+      if (pressedOutside && isOutside(event)) {
+        dialog.close();
+      }
     },
     {signal},
   );

@@ -7,7 +7,8 @@ import {isStroke} from './sketch/strokes';
  * The notepad's notes, and where they're kept. A note is text or a sketch. Nothing here touches the DOM.
  */
 
-export type NoteMode = 'text' | 'sketch';
+export const NOTE_MODES = ['text', 'sketch'] as const;
+export type NoteMode = (typeof NOTE_MODES)[number];
 
 export interface TextNote {
   readonly id: string;
@@ -52,13 +53,17 @@ export const NOTE_KEYS = {
 const TITLE_LENGTH = 60;
 
 export function noteTitle(note: Note): string {
-  if (note.mode === 'sketch') return 'Sketch';
+  if (note.mode === 'sketch') {
+    return 'Sketch';
+  }
 
   const firstLine = note.text
     .split('\n')
     .map((line) => line.trim())
     .find((line) => line !== '');
-  if (!firstLine) return 'Untitled note';
+  if (!firstLine) {
+    return 'Untitled note';
+  }
 
   return firstLine.length > TITLE_LENGTH ? `${firstLine.slice(0, TITLE_LENGTH - 1)}…` : firstLine;
 }
@@ -83,7 +88,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * Stored values come from older versions, or another tab, so their shape is checked rather than assumed.
  */
 export function parseNote(value: unknown): Note | null {
-  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.updated !== 'number') return null;
+  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.updated !== 'number') {
+    return null;
+  }
 
   if (value.mode === 'text' && typeof value.text === 'string') {
     return {id: value.id, mode: 'text', text: value.text, updated: value.updated};
@@ -95,7 +102,9 @@ export function parseNote(value: unknown): Note | null {
 }
 
 function parseIndex(value: unknown): NoteSummary[] {
-  if (!Array.isArray(value)) return [];
+  if (!Array.isArray(value)) {
+    return [];
+  }
 
   return value.filter(
     (entry): entry is NoteSummary =>
@@ -151,7 +160,9 @@ export class NoteLibrary {
 
     const preferred = index.find((summary) => summary.id === currentId) ?? newest(index);
     const open = preferred ? parseNote(await store.get(NOTE_KEYS.note(preferred.id))) : null;
-    if (open) return new NoteLibrary(store, index, open, settings);
+    if (open) {
+      return new NoteLibrary(store, index, open, settings);
+    }
 
     // A first visit, or a list that points at a missing note: start a note, from the old single note if there is one.
     const legacy = await store.get(NOTE_KEYS.legacyText);
@@ -168,7 +179,9 @@ export class NoteLibrary {
       settings,
     );
     await library.save(note);
-    if (typeof legacy === 'string') await store.delete(NOTE_KEYS.legacyText);
+    if (typeof legacy === 'string') {
+      await store.delete(NOTE_KEYS.legacyText);
+    }
     return library;
   }
 
@@ -189,7 +202,9 @@ export class NoteLibrary {
    */
   update(content: {text: string} | {strokes: readonly Stroke[]}): Promise<void> {
     const updated = this.now();
-    if (this.open.mode === 'text' && 'text' in content) return this.save({...this.open, text: content.text, updated});
+    if (this.open.mode === 'text' && 'text' in content) {
+      return this.save({...this.open, text: content.text, updated});
+    }
     if (this.open.mode === 'sketch' && 'strokes' in content) {
       return this.save({...this.open, strokes: content.strokes, updated});
     }
@@ -201,10 +216,14 @@ export class NoteLibrary {
    */
   select(id: string): Promise<void> {
     return this.enqueue(async () => {
-      if (id === this.open.id) return;
+      if (id === this.open.id) {
+        return;
+      }
 
       const note = parseNote(await this.store.get(NOTE_KEYS.note(id)));
-      if (!note) throw new Error(`Note ${id} couldn't be read.`);
+      if (!note) {
+        throw new Error(`Note ${id} couldn't be read.`);
+      }
 
       this.open = note;
       await this.store.set(NOTE_KEYS.current, id);
@@ -223,7 +242,9 @@ export class NoteLibrary {
    * Turns the open note into an empty note of the other mode, discarding its content.
    */
   convert(mode: NoteMode): Promise<void> {
-    if (mode === this.open.mode) return Promise.resolve();
+    if (mode === this.open.mode) {
+      return Promise.resolve();
+    }
     return this.save(emptyNote(this.open.id, mode, this.now()));
   }
 

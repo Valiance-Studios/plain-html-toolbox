@@ -1,4 +1,5 @@
 import '@shell/toolbox.css';
+import {requireElement} from '@lib/dom';
 import {ColorSchemeController} from '@shell/colorScheme';
 import {createFileAccess} from '@shell/files';
 import {createIndexedDBBackend} from '@shell/indexedDBBackend';
@@ -7,22 +8,13 @@ import {Toolbox} from '@shell/toolbox';
 import {ToolboxPanel} from '@shell/toolboxPanel';
 import {TOOLS} from '@tools/registry';
 
-function requireElement<T extends Element>(selector: string): T {
-  const element = document.querySelector<T>(selector);
-  if (!element) {
-    throw new Error(`Cannot start the toolbox: "${selector}" query returned null.`);
-  }
-
-  return element;
-}
-
 const store = createPreferenceStore();
 const colorScheme = new ColorSchemeController(store);
 const toolbox = new Toolbox(
   TOOLS,
   {
-    stage: requireElement('.toolbox__stage'),
-    title: requireElement('.toolbox__title'),
+    stage: requireElement(document, '.toolbox__stage'),
+    title: requireElement(document, '.toolbox__title'),
   },
   store,
   {
@@ -32,10 +24,10 @@ const toolbox = new Toolbox(
   },
 );
 
-new ToolboxPanel(requireElement('.toolbox__panel'), toolbox, colorScheme);
+new ToolboxPanel(requireElement(document, '.toolbox__panel'), toolbox, colorScheme);
 
 // Enter and Space on the bar's buttons should press them, not reach a tool's keyboard shortcuts.
-requireElement<HTMLElement>('.toolbox__bar').addEventListener('keydown', (event) => {
+requireElement<HTMLElement>(document, '.toolbox__bar').addEventListener('keydown', (event) => {
   if (event.key === 'Enter' || event.key === ' ') {
     event.stopPropagation();
   }

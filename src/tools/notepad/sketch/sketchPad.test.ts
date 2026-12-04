@@ -47,9 +47,13 @@ describe('SketchPad', () => {
 
   const draw = (points: readonly [number, number][], init: PointerEventInit = {}): void => {
     const [first, ...rest] = points;
-    if (!first) return;
+    if (!first) {
+      return;
+    }
     pointer('pointerdown', ...first, init);
-    for (const point of rest) pointer('pointermove', ...point, init);
+    for (const point of rest) {
+      pointer('pointermove', ...point, init);
+    }
     const last = rest.at(-1) ?? first;
     pointer('pointerup', ...last, init);
   };

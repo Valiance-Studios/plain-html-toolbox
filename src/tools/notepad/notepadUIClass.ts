@@ -2,19 +2,20 @@ import type {FileAccess, FileType} from '@shell/files';
 import type {ToolStore} from '@shell/toolStore';
 import type {ToolContext} from '@tools/types';
 import type {Note, NoteMode} from './notes';
-import type {SketchTool} from './sketch/sketchPad';
-import type {InkColor} from './sketch/strokes';
 
+import {requireElement} from '@lib/dom';
+import {isOneOf} from '@lib/guards';
 import {createMemoryBackend} from '@shell/memoryBackend';
 import {createToolStore} from '@shell/toolStore';
 import {ConfirmDialog} from './confirmDialog';
 import {renderNoteList} from './noteList';
-import {isEmptyNote, NoteLibrary, noteTitle} from './notes';
+import {isEmptyNote, NOTE_MODES, NoteLibrary, noteTitle} from './notes';
 import {createCanvasRenderer, strokesToPng} from './sketch/renderer';
-import {SketchPad} from './sketch/sketchPad';
-import {INK_COLORS, strokesToSvg} from './sketch/strokes';
+import {SKETCH_TOOLS, SketchPad} from './sketch/sketchPad';
+import {isInkColor, strokesToSvg} from './sketch/strokes';
 
-export type NotepadFont = 'sans' | 'mono';
+const NOTEPAD_FONTS = ['sans', 'mono'] as const;
+export type NotepadFont = (typeof NOTEPAD_FONTS)[number];
 
 const STORE_KEYS = {
   font: 'font',
@@ -51,31 +52,6 @@ export const MESSAGES = {
   openFailed: "Couldn't open that note.",
   deleteFailed: "Couldn't delete the note.",
 } as const;
-
-function requireElement<T extends Element>(root: ParentNode, selector: string): T {
-  const element = root.querySelector<T>(selector);
-  if (!element) {
-    throw new Error(`Cannot set up the notepad: "${selector}" query returned null.`);
-  }
-
-  return element;
-}
-
-function isFont(value: unknown): value is NotepadFont {
-  return value === 'sans' || value === 'mono';
-}
-
-function isMode(value: string): value is NoteMode {
-  return value === 'text' || value === 'sketch';
-}
-
-function isTool(value: string): value is SketchTool {
-  return value === 'pen' || value === 'eraser';
-}
-
-function isInkColor(value: string): value is InkColor {
-  return INK_COLORS.includes(value as InkColor);
-}
 
 /**
  * A note's title as a file name, without the characters file systems reject.
@@ -208,9 +184,13 @@ export class NotepadUI {
       this.showStatus(MESSAGES.notKept);
     }
 
-    if (this.controller.signal.aborted) return;
+    if (this.controller.signal.aborted) {
+      return;
+    }
 
-    if (isFont(font)) this.setFont(font);
+    if (isOneOf(NOTEPAD_FONTS, font)) {
+      this.setFont(font);
+    }
     this.showNote();
     this.elements.text.readOnly = false;
     this.elements.text.placeholder = 'Start typing…';
@@ -235,7 +215,9 @@ export class NotepadUI {
         }
 
         const action = target.closest<HTMLElement>('[data-action]')?.dataset.action;
-        if (action) this.actions[action]?.();
+        if (action) {
+          this.actions[action]?.();
+        }
       },
       {signal},
     );
@@ -244,9 +226,15 @@ export class NotepadUI {
       'change',
       (event) => {
         const input = event.target as HTMLInputElement;
-        if (input.name === 'notepad-mode' && isMode(input.value)) void this.changeMode(input.value);
-        if (input.name === 'notepad-tool' && isTool(input.value)) this.sketch?.setTool(input.value);
-        if (input.name === 'notepad-color' && isInkColor(input.value)) this.sketch?.setColor(input.value);
+        if (input.name === 'notepad-mode' && isOneOf(NOTE_MODES, input.value)) {
+          void this.changeMode(input.value);
+        }
+        if (input.name === 'notepad-tool' && isOneOf(SKETCH_TOOLS, input.value)) {
+          this.sketch?.setTool(input.value);
+        }
+        if (input.name === 'notepad-color' && isInkColor(input.value)) {
+          this.sketch?.setColor(input.value);
+        }
       },
       {signal},
     );
@@ -255,7 +243,9 @@ export class NotepadUI {
     notesPopover.addEventListener(
       'beforetoggle',
       (event) => {
-        if (event.newState !== 'open') return;
+        if (event.newState !== 'open') {
+          return;
+        }
         if (!this.library) {
           event.preventDefault();
           return;
@@ -274,7 +264,9 @@ export class NotepadUI {
     doc.addEventListener(
       'visibilitychange',
       () => {
-        if (doc.visibilityState === 'hidden') this.save();
+        if (doc.visibilityState === 'hidden') {
+          this.save();
+        }
       },
       {signal},
     );
@@ -308,11 +300,17 @@ export class NotepadUI {
    * Shift+Z or Ctrl+Y redoes.
    */
   private handleShortcut(event: KeyboardEvent): void {
-    if (event.defaultPrevented || event.altKey || this.dialog.isOpen() || !this.library) return;
-    if (!(event.ctrlKey || event.metaKey)) return;
+    if (event.defaultPrevented || event.altKey || this.dialog.isOpen() || !this.library) {
+      return;
+    }
+    if (!(event.ctrlKey || event.metaKey)) {
+      return;
+    }
 
     const action = this.shortcutAction(event.key.toLowerCase(), event.shiftKey, event.ctrlKey);
-    if (!action) return;
+    if (!action) {
+      return;
+    }
 
     event.preventDefault();
     this.actions[action]?.();
@@ -321,11 +319,21 @@ export class NotepadUI {
   private shortcutAction(key: string, shift: boolean, ctrl: boolean): string | undefined {
     const isSketch = this.library?.current().mode === 'sketch';
 
-    if (key === 's' && !shift) return isSketch ? 'export-png' : 'export-text';
-    if (key === 'o' && !shift) return 'import';
-    if (!isSketch) return undefined;
-    if (key === 'z') return shift ? 'redo' : 'undo';
-    if (key === 'y' && ctrl && !shift) return 'redo';
+    if (key === 's' && !shift) {
+      return isSketch ? 'export-png' : 'export-text';
+    }
+    if (key === 'o' && !shift) {
+      return 'import';
+    }
+    if (!isSketch) {
+      return undefined;
+    }
+    if (key === 'z') {
+      return shift ? 'redo' : 'undo';
+    }
+    if (key === 'y' && ctrl && !shift) {
+      return 'redo';
+    }
     return undefined;
   }
 
@@ -334,7 +342,9 @@ export class NotepadUI {
    */
   private showNote(): void {
     const note = this.library?.current();
-    if (!note) return;
+    if (!note) {
+      return;
+    }
 
     clearTimeout(this.saveTimer);
     this.hasUnsavedChanges = false;
@@ -347,24 +357,33 @@ export class NotepadUI {
     exportSketch.hidden = isText;
     this.showMode(note.mode);
 
-    if (note.mode === 'text') text.value = note.text;
-    else this.sketchPad().load(note.strokes);
+    if (note.mode === 'text') {
+      text.value = note.text;
+    } else {
+      this.sketchPad().load(note.strokes);
+    }
     this.updateSketchButtons();
   }
 
   private showMode(mode: NoteMode): void {
-    for (const input of this.elements.modeInputs) input.checked = input.value === mode;
+    for (const input of this.elements.modeInputs) {
+      input.checked = input.value === mode;
+    }
   }
 
   private focusNote(): void {
-    if (this.library?.current().mode === 'text') this.elements.text.focus();
+    if (this.library?.current().mode === 'text') {
+      this.elements.text.focus();
+    }
   }
 
   /**
    * The sketch pad, created the first time a sketch is shown, so text notes never need a canvas.
    */
   private sketchPad(): SketchPad {
-    if (this.sketch) return this.sketch;
+    if (this.sketch) {
+      return this.sketch;
+    }
 
     const {surface, canvas, liveCanvas, swatches} = this.elements;
     const sketch = new SketchPad(
@@ -381,8 +400,12 @@ export class NotepadUI {
       this.root.querySelector<HTMLInputElement>(`input[name="${name}"]:checked`)?.value;
     const tool = checked('notepad-tool');
     const color = checked('notepad-color');
-    if (tool && isTool(tool)) sketch.setTool(tool);
-    if (color && isInkColor(color)) sketch.setColor(color);
+    if (isOneOf(SKETCH_TOOLS, tool)) {
+      sketch.setTool(tool);
+    }
+    if (isInkColor(color)) {
+      sketch.setColor(color);
+    }
 
     this.sketch = sketch;
     return sketch;
@@ -397,7 +420,9 @@ export class NotepadUI {
 
   private async selectNote(id: string): Promise<void> {
     const library = this.library;
-    if (!library) return;
+    if (!library) {
+      return;
+    }
 
     this.elements.notesPopover.hidePopover();
     this.save();
@@ -408,14 +433,18 @@ export class NotepadUI {
       return;
     }
 
-    if (this.controller.signal.aborted) return;
+    if (this.controller.signal.aborted) {
+      return;
+    }
     this.showNote();
     this.focusNote();
   }
 
   private createNote(mode: NoteMode, text = ''): void {
     const library = this.library;
-    if (!library) return;
+    if (!library) {
+      return;
+    }
 
     this.elements.notesPopover.hidePopover();
     this.save();
@@ -430,7 +459,9 @@ export class NotepadUI {
    */
   private async changeMode(mode: NoteMode): Promise<void> {
     const library = this.library;
-    if (!library || mode === library.current().mode) return;
+    if (!library || mode === library.current().mode) {
+      return;
+    }
 
     this.save();
     const note = library.current();
@@ -445,7 +476,9 @@ export class NotepadUI {
         ],
       });
 
-      if (this.controller.signal.aborted) return;
+      if (this.controller.signal.aborted) {
+        return;
+      }
       if (choice === 'new') {
         this.createNote(mode);
         return;
@@ -463,7 +496,9 @@ export class NotepadUI {
 
   private async deleteNote(): Promise<void> {
     const library = this.library;
-    if (!library) return;
+    if (!library) {
+      return;
+    }
 
     this.elements.notesPopover.hidePopover();
     this.save();
@@ -476,7 +511,9 @@ export class NotepadUI {
         {value: 'delete', label: 'Delete', tone: 'danger'},
       ],
     });
-    if (choice !== 'delete' || this.controller.signal.aborted) return;
+    if (choice !== 'delete' || this.controller.signal.aborted) {
+      return;
+    }
 
     let message = `Deleted ${title}`;
     try {
@@ -485,7 +522,9 @@ export class NotepadUI {
       message = MESSAGES.deleteFailed;
     }
 
-    if (this.controller.signal.aborted) return;
+    if (this.controller.signal.aborted) {
+      return;
+    }
     this.showNote();
     this.showStatus(message);
   }
@@ -500,14 +539,18 @@ export class NotepadUI {
     let contents: string;
     try {
       file = await this.files.open(TEXT_FILES);
-      if (!file) return;
+      if (!file) {
+        return;
+      }
       contents = await file.text();
     } catch {
       this.showStatus(MESSAGES.importFailed);
       return;
     }
 
-    if (this.controller.signal.aborted) return;
+    if (this.controller.signal.aborted) {
+      return;
+    }
     this.createNote('text', contents);
     this.elements.text.setSelectionRange(0, 0);
     this.showStatus(`Imported ${file.name}`);
@@ -515,7 +558,9 @@ export class NotepadUI {
 
   private async exportNote(format: ExportFormat): Promise<void> {
     const library = this.library;
-    if (!library) return;
+    if (!library) {
+      return;
+    }
 
     this.elements.exportPopover.hidePopover();
     this.save();
@@ -529,7 +574,9 @@ export class NotepadUI {
         this.showStatus(MESSAGES.emptySketch);
         return;
       }
-      if (await this.files.save(contents, name, types)) this.showStatus(`Exported ${name}`);
+      if (await this.files.save(contents, name, types)) {
+        this.showStatus(`Exported ${name}`);
+      }
     } catch {
       this.showStatus(MESSAGES.exportFailed);
     }
@@ -540,8 +587,12 @@ export class NotepadUI {
    * sketch's background.
    */
   private async exportContents(note: Note, format: ExportFormat): Promise<Blob | null> {
-    if (note.mode === 'text') return new Blob([note.text], {type: 'text/plain'});
-    if (note.strokes.length === 0) return null;
+    if (note.mode === 'text') {
+      return new Blob([note.text], {type: 'text/plain'});
+    }
+    if (note.strokes.length === 0) {
+      return null;
+    }
 
     const doc = this.root.ownerDocument;
     const background = getComputedStyle(this.elements.surface).backgroundColor;
@@ -566,7 +617,9 @@ export class NotepadUI {
   private save(): void {
     clearTimeout(this.saveTimer);
     const library = this.library;
-    if (!library || !this.hasUnsavedChanges) return;
+    if (!library || !this.hasUnsavedChanges) {
+      return;
+    }
 
     this.hasUnsavedChanges = false;
     const content =
@@ -583,7 +636,9 @@ export class NotepadUI {
   private track(write: Promise<void>, onFailure?: () => void): void {
     write.then(
       () => {
-        if (this.elements.status.textContent === MESSAGES.saveFailed) this.showStatus(MESSAGES.saved);
+        if (this.elements.status.textContent === MESSAGES.saveFailed) {
+          this.showStatus(MESSAGES.saved);
+        }
       },
       () => {
         onFailure?.();
