@@ -1,5 +1,5 @@
 import type {ToolOption} from '@tools/types';
-import type {ColorSchemeController, ColorSchemePreference} from './colorScheme';
+import type {ColorScheme, ColorSchemeController, ColorSchemePreference} from './colorScheme';
 import type {Toolbox} from './toolbox';
 
 import {toolPath} from './toolbox';
@@ -12,6 +12,12 @@ function requireElement<T extends Element>(root: ParentNode, selector: string): 
 
   return element;
 }
+
+// Matches the Light and Dark choices beside the System one.
+const COLOR_SCHEME_NAMES: Record<ColorScheme, string> = {
+  light: 'Light',
+  dark: 'Dark',
+};
 
 function isColorSchemePreference(value: string): value is ColorSchemePreference {
   return value === 'system' || value === 'light' || value === 'dark';
@@ -146,7 +152,7 @@ export class ToolboxPanel {
       fieldset.querySelectorAll<HTMLInputElement>('input').forEach((input) => {
         input.checked = input.value === preference;
       });
-      systemLabel.textContent = `(currently ${this.colorScheme.systemScheme()})`;
+      systemLabel.textContent = `(${COLOR_SCHEME_NAMES[this.colorScheme.systemScheme()]})`;
     };
 
     this.colorScheme.onChange(sync);
