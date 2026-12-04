@@ -55,11 +55,12 @@ Use the path aliases `@shell/*` and `@tools/*` to reach across areas, and relati
 
 Check [docs/ROADMAP.md](docs/ROADMAP.md) for planned tools and the shell work they need, and update it as tools ship.
 
-1. Create `src/tools/<id>/` with `index.ts` exporting `mount(host): MountedTool`, its markup in `<id>.html` (imported with `?raw`), its stylesheet in `<id>.css` (imported by `index.ts`), and a 24 × 24 `icon.svg` that uses `currentColor`.
+1. Create `src/tools/<id>/` with `index.ts` exporting `mount(host, context): MountedTool`, its markup in `<id>.html` (imported with `?raw`), its stylesheet in `<id>.css` (imported by `index.ts`), and a 24 × 24 `icon.svg` that uses `currentColor`.
 2. Remove every listener in `destroy()`, including those on `window` and `document`. An `AbortController` shared by all of them makes this one call.
 3. Return any settings the panel should show as `options`.
-4. Add the tool to `TOOLS` in `src/tools/registry.ts`, and to the table in `README.md`. Its `id` becomes its URL path and its stored value, so don't change it once published.
-5. Add tests next to it that mount its real markup.
+4. Keep data with `context.store`, never with IndexedDB or `localStorage` directly, so the storage backend stays swappable. Save as the data changes, and start any pending save in `destroy()`, which can't be awaited. Use `context.files` to open and save files.
+5. Add the tool to `TOOLS` in `src/tools/registry.ts`, and to the table in `README.md`. Its `id` becomes its URL path and its stored value, so don't change it once published.
+6. Add tests next to it that mount its real markup, passing a store over `createMemoryBackend()` from `@shell/testDoubles`.
 
 ### Adding a calculator scientific key
 
@@ -77,7 +78,7 @@ Add the method to `Calculator`, an entry to `CalculatorUI.actions`, and a key or
 
 - Tests sit next to the code they test, as `*.test.ts`. They import from `vite-plus/test`, not globals.
 - UI tests mount the real markup: `calculatorUI.test.ts` mounts `calculator.html`, and `toolboxPanel.test.ts` loads `index.html`. Each `afterEach` calls the tool's `destroy()`, or instances from earlier tests would handle later key presses.
-- jsdom has no `matchMedia`, so tests that create a `ColorSchemeController` stub it.
+- jsdom has no `matchMedia`, so tests that create a `ColorSchemeController` stub it. It has no IndexedDB, file pickers, `URL.createObjectURL`, or modal `<dialog>` methods either, so tool tests use `@shell/testDoubles` and stub the rest. `indexedDBBackend.test.ts` runs the real backend against `fake-indexeddb`, with a new `IDBFactory` per test.
 - jsdom doesn't evaluate media or container queries or calculate layout, so the tests can't catch layout bugs. After changing markup or CSS, run the app in a real browser and press real keys.
   - Playwright isn't a project dependency. Install `playwright-core` in a temporary directory outside the repo and launch it with `channel: 'chrome'`.
   - Check each tool in both themes at 320×568, 393×852, 400×400, 320×300, 852×393, 568×320, 600×581, 768×1024, 820×1180, 1180×820, and 1280×800. For the calculator, check both views, plus both sides of each breakpoint: 540/541px wide, and 629/630px tall, where the stage is 580/581px.
@@ -98,4 +99,5 @@ These are existing behaviours, left alone so far. Don't fix them as a side effec
 - The calculator sets no `font-family`, so its display uses the browser's default serif font while its keys use the system font. The shell's bar and panel use the system UI font.
 - The expression line repeats the primary display while the first number is typed, and stays empty while a new number is typed after a result.
 - `lib/error.ts` and the `@lib/*` path alias aren't used yet.
+- Two tabs editing the notepad at once each save their own text, and the last save wins.
 - At the smallest phone sizes (320×568 in the scientific view, and landscape phones about 350px tall or less), the bar leaves too little height for the calculator's minimum key sizes, so its keys scroll under the sticky display.

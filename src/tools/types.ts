@@ -3,6 +3,9 @@
  * loads on demand and mounts into an element it owns.
  */
 
+import type {FileAccess} from '@shell/files';
+import type {ToolStore} from '@shell/toolStore';
+
 export interface ToolOptionChoice {
   readonly value: string;
   readonly label: string;
@@ -24,13 +27,29 @@ export interface MountedTool {
   readonly options: readonly ToolOption[];
 
   /**
-   * Removes the tool's listeners. The shell removes its markup.
+   * Removes the tool's listeners, and starts saving any unsaved work. It can't be awaited, so the shell moves on at
+   * once, but a save that has started still finishes. The shell removes the tool's markup.
    */
   destroy(): void;
 }
 
+/**
+ * What the shell gives a tool when it mounts it.
+ */
+export interface ToolContext {
+  /**
+   * The tool's own records on the device, in whichever storage the shell uses.
+   */
+  readonly store: ToolStore;
+
+  /**
+   * Opening and saving files the user picks.
+   */
+  readonly files: FileAccess;
+}
+
 export interface ToolModule {
-  mount(host: HTMLElement): MountedTool;
+  mount(host: HTMLElement, context: ToolContext): MountedTool;
 }
 
 export interface ToolDefinition {

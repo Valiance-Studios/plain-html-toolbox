@@ -1,0 +1,34 @@
+<div class="notepad">
+  <div class="notepad__actions">
+    <button class="notepad__button" type="button" data-action="import" title="Import a text file (Ctrl+O or ⌘O)">
+      Import
+    </button>
+    <button class="notepad__button" type="button" data-action="export" title="Export as a text file (Ctrl+S or ⌘S)">
+      Export
+    </button>
+    <p id="notepad-status" class="notepad__status" role="status">Saved on this device</p>
+  </div>
+
+  <textarea
+    class="notepad__text"
+    aria-label="Note"
+    aria-describedby="notepad-status"
+    placeholder="Loading…"
+    spellcheck="true"
+    readonly
+  ></textarea>
+
+  <dialog class="notepad__dialog" closedby="any" aria-labelledby="notepad-dialog-title">
+    <form method="dialog">
+      <h2 id="notepad-dialog-title" class="notepad__dialog-title">Replace the note?</h2>
+      <p class="notepad__dialog-text">
+        Importing <strong class="notepad__file-name"></strong> replaces what's in the notepad. Export first to keep a
+        copy.
+      </p>
+      <div class="notepad__dialog-actions">
+        <button class="notepad__button" value="cancel" autofocus>Cancel</button>
+        <button class="notepad__button notepad__button--primary" value="replace">Replace</button>
+      </div>
+    </form>
+  </dialog>
+</div>
