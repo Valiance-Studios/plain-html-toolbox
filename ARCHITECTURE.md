@@ -243,4 +243,4 @@ flowchart LR
 
 The project hosts other sites too, so `hosting.site` in `firebase.json` must stay set. Without it, a deploy targets the project's default site. `.firebaserc` selects the project. `firebase.json` rewrites every path to `index.html`, so each tool's path loads the toolbox.
 
-The previous calculator-only site, `vs-valiance-studios-dev-calculator`, is no longer deployed from this repository.
+The previous calculator-only site, `vs-valiance-studios-dev-calculator`, has been deleted. Firebase never reissues a deleted site ID, so its old links stay dead.
