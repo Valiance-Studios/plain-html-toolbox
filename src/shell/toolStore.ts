@@ -19,6 +19,11 @@ export interface ToolStore {
    * Resolves once the value is written. A write that has started finishes even if the tool is destroyed first.
    */
   set(key: string, value: unknown): Promise<void>;
+
+  /**
+   * Resolves once the record is gone. Deleting a record that doesn't exist does nothing.
+   */
+  delete(key: string): Promise<void>;
 }
 
 /**
@@ -28,11 +33,13 @@ export interface ToolStore {
 export interface StorageBackend {
   get(scope: string, key: string): Promise<unknown>;
   set(scope: string, key: string, value: unknown): Promise<void>;
+  delete(scope: string, key: string): Promise<void>;
 }
 
 export function createToolStore(backend: StorageBackend, toolId: string): ToolStore {
   return {
     get: (key) => backend.get(toolId, key),
     set: (key, value) => backend.set(toolId, key, value),
+    delete: (key) => backend.delete(toolId, key),
   };
 }

@@ -7,7 +7,7 @@ Each tool follows "Adding a tool" in [CLAUDE.md](../CLAUDE.md), and gets its own
 ## Suggested order
 
 1. ~~**Notepad.**~~ Shipped, along with the shared storage and file access that later tools reuse.
-2. **Doodlepad.** The toolbox's Apple Pencil and GPU rendering goals, building on the notepad's storage.
+2. ~~**Doodlepad.**~~ Shipped as the notepad's sketch notes, rendered on a 2D canvas for now. A WebGPU renderer is still to do.
 3. **Timer and stopwatch.** Quick to build, and used every day.
 4. **Compass and bubble level.** Built together, sharing the sensor and permission code.
 
@@ -17,13 +17,11 @@ After those, pick from the other ideas below by interest.
 
 ### Doodlepad
 
-- Drawing with touch, mouse, and Apple Pencil through Pointer Events, using `pressure` and `tilt` for stroke width and shape.
-- Low latency: `getCoalescedEvents()` for every sample between frames, `getPredictedEvents()` to draw slightly ahead, smoothed strokes, and a `desynchronized` canvas context.
-- Renders with WebGPU, falling back to a 2D canvas. This is the tool where GPU rendering clearly pays off.
-- Palm rejection: once a pen is in use, only the pen draws, so a resting hand doesn't.
-- `touch-action: none` on the canvas, so drawing doesn't scroll or zoom the page.
-- Saves drawings with the notepad's storage, and exports PNG and SVG.
-- May overlap the existing whiteboard site (`vs-valiance-studios-dev-whiteboard`). Decide how they differ before building.
+Shipped as **sketch notes** in the notepad rather than as a separate tool, so drawings and text share one list, one store, and one place to export from. See "Sketches" in [ARCHITECTURE.md](../ARCHITECTURE.md). What's left:
+
+- **WebGPU rendering.** A `SketchRenderer` that uses WebGPU, falling back to the 2D canvas one. `SketchPad` only knows the interface, so it can be added without changing it.
+- **Testing on a real iPad with an Apple Pencil**, which device emulation can't cover: pressure, tilt, palm rejection, and latency.
+- **How it differs from the whiteboard site** (`vs-valiance-studios-dev-whiteboard`): sketch notes are quick, private, and on the device, with no sharing or collaboration.
 
 ### Calendar
 

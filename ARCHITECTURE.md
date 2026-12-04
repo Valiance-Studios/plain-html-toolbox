@@ -40,7 +40,9 @@ flowchart LR
 | `src/shell/toolStore.ts`        | `ToolStore`, a tool's own records, and `StorageBackend`, the swappable mechanism behind it.                                                                                                                                                     |
 | `src/shell/indexedDBBackend.ts` | The `StorageBackend` the toolbox uses: one IndexedDB database.                                                                                                                                                                                  |
 | `src/shell/files.ts`            | Opening and saving files the user picks, with the File System Access API or a file input and download link.                                                                                                                                     |
-| `src/shell/testDoubles.ts`      | An in-memory backend and stand-in file access for tests, since jsdom has neither.                                                                                                                                                               |
+| `src/shell/memoryBackend.ts`    | A `StorageBackend` that keeps records only until the page closes. Tools fall back to it when the device's storage can't be read, and tests use it.                                                                                              |
+| `src/shell/lightDismiss.ts`     | Closes a modal `<dialog>` on a click outside it where `closedby="any"` isn't supported. The panel and the notepad's dialog share it.                                                                                                            |
+| `src/shell/testDoubles.ts`      | The in-memory backend and stand-in file access for tests, since jsdom has neither IndexedDB nor file pickers.                                                                                                                                   |
 | `src/shell/toolbox.css`         | The cascade layers, theme tokens, and the shell's layout.                                                                                                                                                                                       |
 | `src/tools/types.ts`            | The contract between the shell and its tools.                                                                                                                                                                                                   |
 | `src/tools/registry.ts`         | Every tool, in panel order. The first is the default.                                                                                                                                                                                           |
@@ -117,7 +119,7 @@ Tools may listen for keys on `window`. The shell keeps its own keys away from th
 
 ### Panel
 
-The panel is a native `<dialog>` opened with `showModal()` through an invoker button (`command="show-modal"`). The browser provides focus containment, Esc and back-gesture closing, the backdrop, and returning focus to the button. `closedby="any"` adds closing by clicking outside, with a small script fallback for Safari, which doesn't support it yet.
+The panel is a native `<dialog>` opened with `showModal()` through an invoker button (`command="show-modal"`). The browser provides focus containment, Esc and back-gesture closing, the backdrop, and returning focus to the button. `closedby="any"` adds closing by clicking outside, with a small script fallback (`lightDismiss.ts`) for Safari, which doesn't support it yet.
 
 At 541px wide or more, it's a card below the toolbox button. Narrower, it's a sheet from the bottom edge, within reach of a thumb. It fades and slides with `opacity` and `translate`, which the GPU composites, and only fades for people who prefer reduced motion.
 
@@ -133,7 +135,7 @@ Stylesheets use BEM class names (`block__element--modifier`) and cascade layers,
 
 ### Browser support
 
-The toolbox targets current browsers ([Baseline](https://web.dev/baseline) newly available): it relies on invoker commands, `light-dark()`, `@starting-style`, container queries, and `@property`. The Navigation API, View Transitions, and `closedby` are progressive enhancements, as described above.
+The toolbox targets current browsers ([Baseline](https://web.dev/baseline) newly available): it relies on invoker commands, `light-dark()`, `@starting-style`, container queries, and `@property`. The Navigation API, View Transitions, `closedby`, and anchor positioning are progressive enhancements, as described above and in [The notepad](#the-notepad).
 
 ## The calculator
 
@@ -255,23 +257,62 @@ These are deliberate choices, not oversights:
 
 ## The notepad
 
-| File                | Responsibility                                                                                    |
-| ------------------- | ------------------------------------------------------------------------------------------------- |
-| `notepad.html`      | The actions, the status line, the note's `<textarea>`, and the dialog that confirms replacing it. |
-| `index.ts`          | `mount()`: inserts the markup, creates a `NotepadUI`, and offers the font as an option.           |
-| `notepadUIClass.ts` | Loading, saving, importing, exporting, and the shortcuts.                                         |
-| `notepad.css`       | Its layout, which fills the stage.                                                                |
+The notepad keeps any number of notes, each either **text** or a **sketch**. The **Notes** popover lists them and holds New text note, New sketch, Import, and Delete. The **Text**/**Sketch** switch changes the open note's type.
 
-It stores two records: `text`, the note, and `font`, `sans` or `mono`.
+| File                  | Responsibility                                                                                                                                     |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `notepad.html`        | The action row with its two popovers, the type switch, the `<textarea>`, the sketch pad and its tools, the dialog, and the list item `<template>`. |
+| `index.ts`            | `mount()`: inserts the markup, creates a `NotepadUI`, and offers the font as an option.                                                            |
+| `notepadUIClass.ts`   | `NotepadUI`, which ties the rest together: showing the open note, saving, the popovers, switching type, importing, exporting, and the shortcuts.   |
+| `notes.ts`            | The note model and `NoteLibrary`, which loads, creates, opens, updates, converts, and deletes notes in the tool's store. No DOM.                   |
+| `noteList.ts`         | Fills the notes list from its `<template>`.                                                                                                        |
+| `confirmDialog.ts`    | `ConfirmDialog`: one modal `<dialog>` that asks a question with any set of buttons and resolves with the one chosen.                               |
+| `sketch/strokes.ts`   | Strokes and their geometry: widths from pressure and tilt, smoothing, eraser hit testing, bounds, and SVG export. No DOM.                          |
+| `sketch/sketchPad.ts` | `SketchPad`: pointer input, palm rejection, the eraser, undo and redo, and resizing. It draws only through `SketchRenderer`.                       |
+| `sketch/renderer.ts`  | `SketchRenderer`, and the 2D canvas renderer behind it. Also PNG export.                                                                           |
+| `notepad.css`         | Its layout, which fills the stage, the popovers, the sketch tools, and the ink colours.                                                            |
 
-- **Loading:** the note is read-only until its saved text has loaded, so typing can't be overwritten by it. If it can't be read, the notepad still works but never saves, so it can't overwrite a stored note it couldn't read, and the status line says to export instead.
-- **Saving:** after a 400ms pause in typing, and at once when the tool is destroyed, the page is hidden, or the page is left. A failed save shows in the status line and is retried on the next change.
-- **Importing** replaces the note, after a confirmation dialog if the note isn't empty. Replacing the `<textarea>`'s value clears its undo history, which is why it asks.
-- **Exporting** saves `notes.txt`. Where the File System Access API exists, its pickers choose the file. Elsewhere, a file input imports and a download exports.
-- **Shortcuts:** `Ctrl+S` or `⌘S` exports, and `Ctrl+O` or `⌘O` imports, in place of the browser's save and open, which aren't useful in a tool.
-- **The status line** is a `role="status"` live region. It changes only for imports, exports, and problems, never on each save, so screen readers aren't interrupted while typing.
+### Notes and storage
 
-The note is one record shared by every tab. Two tabs editing it at once each save their own text, and the last save wins.
+Each note is its own record, `note:<id>`, so saving one doesn't rewrite the others. `notes` is the list the popover shows, with each note's id, type, title, and time, so the list never reads every note. `current` is the open note's id, and `font` is `sans` or `mono`. The first version of the notepad kept a single `text` record. It becomes the first note on the next visit and is then deleted.
+
+`NoteLibrary` applies changes in memory at once, so the list is current as soon as something changes, and writes them to the store one after another, in the order they were made, so a slow write can't land after a later one. There's always at least one note: deleting the last one starts an empty text note.
+
+- **Loading:** the notepad is read-only until its notes have loaded, so typing can't be overwritten by them. If the store can't be read, it works from an in-memory store for the visit, so it can't overwrite notes it couldn't read, and the status line says to export instead.
+- **Saving:** after a 400ms pause in typing or drawing, and at once when opening another note, when the tool is destroyed, when the page is hidden, and when the page is left. A failed save shows in the status line and is retried on the next save.
+- **Switching type:** an empty note just switches. Otherwise a dialog warns that its content will be lost, and offers Cancel, Switch and discard, or a new note of the other type, which keeps the original.
+- **Importing** opens a text file as a new note, so nothing is replaced and nothing needs confirming.
+- **Exporting:** a text note saves `<title>.txt`. A sketch exports from the Export popover as a PNG, cropped to its strokes at the screen's pixel ratio, or as an SVG, both on the sketch's background in the current theme's colours. An empty sketch has nothing to export, and the status line says so. Where the File System Access API exists, its pickers choose the file. Elsewhere, a file input imports and a download exports.
+- **Shortcuts:** `Ctrl+S` or `⌘S` exports (as PNG for a sketch), and `Ctrl+O` or `⌘O` imports, in place of the browser's save and open, which aren't useful in a tool. In a sketch, `Ctrl+Z` or `⌘Z` undoes, and `Ctrl+Shift+Z`, `⌘⇧Z`, or `Ctrl+Y` redoes. Shortcuts do nothing while the dialog is open.
+- **The status line** is a `role="status"` live region. It changes only for imports, exports, deletions, and problems, never on each save, so screen readers aren't interrupted while typing or drawing.
+
+Notes are shared by every tab. Two tabs editing the same note at once each save their own version, and the last save wins.
+
+### Sketches
+
+```mermaid
+flowchart LR
+  pointer["Pointer Events<br/>coalesced and predicted"] --> pad["SketchPad<br/>palm rejection, eraser,<br/>undo and redo"]
+  pad -- "strokes" --> ui["NotepadUI"]
+  ui -- "update(strokes)" --> library["NoteLibrary"]
+  pad -- "drawAll, drawFinished, drawLive" --> renderer["SketchRenderer"]
+  renderer -. "today" .-> canvas["2D canvas<br/>finished layer + desynchronized live layer"]
+  renderer -. "could be" .-> gpu["WebGPU"]
+  swatches["Swatches<br/>light-dark() ink colours"] -- "palette" --> pad
+```
+
+- **Strokes** are a colour name and flat `x, y, width` triples, in CSS pixels from the sketch's top left. A pen's width follows its pressure and widens as it tilts. Mice and fingers draw at the base width.
+- **Low latency:** every sample between frames counts (`getCoalescedEvents()`), the line is drawn slightly ahead of the pen where the browser predicts (`getPredictedEvents()`), and each frame redraws only the stroke being drawn, on a separate canvas with a `desynchronized` context. Finished strokes go on the canvas beneath.
+- **Palm rejection:** once a pen has drawn, touches are ignored, so a hand resting on the screen doesn't draw. One pointer draws at a time. The canvas has `touch-action: none`, so drawing doesn't scroll or zoom the page.
+- **The eraser** removes whole strokes it touches. A sweep is one undo step. Undo and redo keep snapshots of the stroke list, which share the strokes, since strokes never change once drawn. Opening another note forgets the history.
+- **Colours** are stored as names (`ink`, `red`, `blue`, `green`), not values. The swatches' `light-dark()` colours give each name its value, so a sketch redraws in the other theme's colours when the theme changes, whether through the system or the panel.
+- **Renderer:** `SketchPad` draws only through `SketchRenderer`, so a WebGPU renderer could replace the 2D canvas one without changing it. The sketch pad is created the first time a sketch is shown, so text notes never need a canvas.
+
+### Popovers and the dialog
+
+The Notes and Export buttons open `popover` menus through invoker commands (`command="toggle-popover"`). They're plain button groups, not ARIA menus, so Tab moves through them and Esc closes them. Where anchor positioning is supported, they sit under their button and flip to stay on screen. Elsewhere, they're sheets from the bottom edge. The notes list is built in `beforetoggle`, after saving the open note, so its titles and times are current.
+
+One `<dialog>` asks every question. Its first button, the safe choice, has focus when it opens, and closing it any other way counts as cancelling.
 
 ## Deployment
 

@@ -4,6 +4,12 @@
     --notepad-font: var(--font-ui);
     --notepad-edge: 16px;
 
+    /* Ink colours for sketches. The sketch pad reads them from the swatches, so they're only defined here. */
+    --notepad-ink: var(--color-text);
+    --notepad-red: light-dark(#c62828, #ff6b6b);
+    --notepad-blue: light-dark(#1565c0, #64b5f6);
+    --notepad-green: light-dark(#2e7d32, #81c784);
+
     display: grid;
     grid-template-rows: auto minmax(8rem, 1fr);
     gap: 12px;
@@ -64,6 +70,22 @@
     }
   }
 
+  .notepad__button:disabled {
+    opacity: 0.45;
+    cursor: default;
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: var(--color-surface);
+      }
+    }
+  }
+
+  .notepad__button--danger {
+    border-color: var(--notepad-red);
+    color: var(--notepad-red);
+  }
+
   .notepad__button--primary {
     border-color: var(--color-accent);
     background-color: var(--color-accent);
@@ -103,6 +125,287 @@
       outline: 2px solid var(--color-accent);
       outline-offset: -1px;
     }
+  }
+
+  .notepad__visually-hidden {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* Text and Sketch, and Pen and Eraser: segmented controls built from radio buttons. */
+  .notepad__modes,
+  .notepad__choices {
+    display: flex;
+    margin: 0;
+    padding: 2px;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background-color: var(--color-surface);
+  }
+
+  .notepad__mode,
+  .notepad__choice {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-block-size: max(var(--target-size), 32px);
+    padding-inline: 14px;
+    border-radius: 999px;
+    font-size: 0.9375rem;
+    cursor: pointer;
+
+    &:has(:checked) {
+      background-color: var(--color-accent-wash);
+      color: var(--color-accent);
+      font-weight: 600;
+    }
+
+    &:has(:focus-visible) {
+      outline: 2px solid var(--color-accent);
+      outline-offset: 1px;
+    }
+
+    @media (hover: hover) {
+      &:not(:has(:checked)):hover {
+        background-color: var(--color-hover);
+      }
+    }
+  }
+
+  /* The radio itself stays in the label for the keyboard and screen readers, but the label shows the state. */
+  .notepad__mode-input,
+  .notepad__choice-input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* Menus that open from the action row. */
+  .notepad__popover {
+    box-sizing: border-box;
+    inline-size: min(20rem, 100vw - 16px);
+    max-block-size: min(28rem, 100dvh - 16px);
+    overflow-y: auto;
+    padding: 6px;
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+    background-color: var(--color-surface);
+    color: var(--color-text);
+    font-family: var(--font-ui);
+    box-shadow: 0 12px 32px rgb(0 0 0 / 0.25);
+  }
+
+  /* Tethered to the button that opened it, flipping to stay on screen. */
+  @supports (position-area: block-end) {
+    .notepad__popover {
+      inset: auto;
+      margin: 4px 0;
+      position-area: block-end span-inline-end;
+      position-try-fallbacks:
+        flip-block,
+        flip-inline,
+        flip-block flip-inline;
+    }
+  }
+
+  /* Without anchor positioning, a sheet from the bottom edge, within reach of a thumb. */
+  @supports not (position-area: block-end) {
+    .notepad__popover {
+      position: fixed;
+      inset: auto 0 0;
+      inline-size: auto;
+      max-block-size: 70dvh;
+      margin: 0;
+      padding-block-end: max(6px, env(safe-area-inset-bottom));
+      border-end-start-radius: 0;
+      border-end-end-radius: 0;
+    }
+  }
+
+  .notepad__popover-group {
+    display: grid;
+  }
+
+  .notepad__popover-item,
+  .notepad__note {
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-block-size: max(var(--target-size), 36px);
+    padding: 6px 12px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 0.9375rem;
+    text-align: start;
+    cursor: pointer;
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: var(--color-hover);
+      }
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-accent);
+      outline-offset: -2px;
+    }
+  }
+
+  .notepad__popover-item--danger {
+    color: var(--notepad-red);
+  }
+
+  .notepad__popover-separator {
+    margin: 6px 4px;
+    border: 0;
+    border-block-start: 1px solid var(--color-border);
+  }
+
+  .notepad__popover-title {
+    margin: 4px 12px;
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+
+  .notepad__note-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .notepad__note {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+
+    &[aria-current='true'] {
+      background-color: var(--color-accent-wash);
+    }
+  }
+
+  .notepad__note-icon {
+    inline-size: 20px;
+    block-size: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    color: var(--color-text-muted);
+  }
+
+  .notepad__note-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .notepad__note-time {
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The sketch fills the note's row: its tools, then the surface. */
+  .notepad__sketch {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 8px;
+    min-block-size: 0;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .notepad__sketch-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .notepad__history {
+    display: flex;
+    gap: 8px;
+    margin-inline-start: auto;
+  }
+
+  .notepad__swatch {
+    display: grid;
+    place-items: center;
+    min-inline-size: max(var(--target-size), 32px);
+    min-block-size: max(var(--target-size), 32px);
+    cursor: pointer;
+
+    &[data-color='ink'] {
+      color: var(--notepad-ink);
+    }
+
+    &[data-color='red'] {
+      color: var(--notepad-red);
+    }
+
+    &[data-color='blue'] {
+      color: var(--notepad-blue);
+    }
+
+    &[data-color='green'] {
+      color: var(--notepad-green);
+    }
+  }
+
+  .notepad__swatch-input {
+    appearance: none;
+    inline-size: 22px;
+    block-size: 22px;
+    margin: 0;
+    border-radius: 50%;
+
+    /* Inputs don't inherit colour by default, and the swatch's colour is the ink's. */
+    color: inherit;
+    background-color: currentColor;
+    cursor: inherit;
+
+    &:checked {
+      outline: 2px solid currentColor;
+      outline-offset: 3px;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-accent);
+      outline-offset: 3px;
+    }
+  }
+
+  .notepad__sketch-surface {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background-color: var(--color-surface);
+  }
+
+  /* Stacked: the finished strokes below, the stroke being drawn above, which takes the pointer. */
+  .notepad__canvas {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+  }
+
+  .notepad__canvas--live {
+    /* Drawing mustn't scroll or zoom the page. */
+    touch-action: none;
+    cursor: crosshair;
   }
 
   .notepad__dialog {
@@ -151,6 +454,15 @@
 
     .notepad__text {
       padding: 12px;
+    }
+
+    .notepad__mode,
+    .notepad__choice {
+      padding-inline: 10px;
+    }
+
+    .notepad__history {
+      margin-inline-start: 0;
     }
   }
 }
