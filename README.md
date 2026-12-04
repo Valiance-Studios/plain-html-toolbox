@@ -1,41 +1,55 @@
-# plain-html-calculator
+# plain-html-toolbox
 
-A calculator utility written in plain HTML, CSS, and TypeScript, with basic and scientific views that adapt to desktop and mobile screens.
+A toolbox of small tools written in plain HTML, CSS, and TypeScript, with no UI framework. The current tool fills the page, and the toolbox button beside its name opens a panel for switching tools, changing the tool's options, and choosing a light or dark theme. The toolbox remembers the last tool used and opens it on the next visit.
+
+## Tools
+
+| Tool       | Path          | What it does                                                                     |
+| ---------- | ------------- | -------------------------------------------------------------------------------- |
+| Calculator | `/calculator` | Basic and scientific views that adapt to the screen, with full keyboard support. |
 
 ## Getting started
 
+This project uses [Vite+](https://viteplus.dev), which bundles Vite, Vitest, Oxlint, and Oxfmt behind one `vp` command. Install the global `vp` CLI, or use the project's own through `npx vp`.
+
 ```sh
 npm install
-npm run dev
+vp dev
 ```
 
-Run the tests with `npm test` and check style with `npm run lint`.
+| Command          | What it does                                                                             |
+| ---------------- | ---------------------------------------------------------------------------------------- |
+| `vp dev`         | Starts the dev server.                                                                   |
+| `vp check`       | Checks formatting (Oxfmt), lint (Oxlint), and types. `vp check --fix` fixes what it can. |
+| `vp test run`    | Runs the tests once. `vp test` watches.                                                  |
+| `vp build`       | Builds the site to `dist/`. `npm run build` runs `vp check` first.                       |
+| `npm run deploy` | Checks, tests, builds, and publishes to Firebase Hosting.                                |
 
 ## Live site
 
-The calculator is hosted at <https://vs-valiance-studios-dev-calculator.web.app>.
+The toolbox is hosted at <https://vs-valiance-studios-dev-toolbox.web.app>.
 
-To deploy, install the [Firebase CLI](https://firebase.google.com/docs/cli), run `firebase login` with an account that has access to the Firebase project, and then run `npm run deploy`. It checks lint and tests, builds, and publishes `dist/`.
+To deploy, install the [Firebase CLI](https://firebase.google.com/docs/cli), run `firebase login` with an account that has access to the Firebase project, and then run `npm run deploy`.
 
 ## Documentation
 
-- [ARCHITECTURE.md](ARCHITECTURE.md) explains how the code fits together, so you can understand the engine, layouts, and deliberate behaviour choices without reading all of the source.
-- [CLAUDE.md](CLAUDE.md) holds the working instructions for this repository, such as commands, code conventions, and testing steps. [Claude Code](https://claude.com/claude-code) loads it automatically so that each new session works the same way, and it's just as useful for anyone new to the code.
+- [ARCHITECTURE.md](ARCHITECTURE.md) explains how the toolbox and its tools fit together, including the calculator's engine, its layouts, and deliberate behaviour choices.
+- [CLAUDE.md](CLAUDE.md) holds the working instructions for this repository, such as commands, code conventions, how to add a tool, and testing steps. [Claude Code](https://claude.com/claude-code) loads it automatically so that each new session works the same way, and it's just as useful for anyone new to the code.
 
-## Keyboard shortcuts
+## Calculator keyboard shortcuts
 
 Digits, `.`, `+`, `-`, `*`, `/`, `%`, `=` or `Enter`, `Backspace`, and `Escape` work in every view. `M` switches between the basic and scientific views.
 
 The scientific view adds:
 
-| Key | Input | Key | Input |
-|---|---|---|---|
-| `(` `)` | Parentheses | `N` | ln |
-| `^` | x<sup>y</sup> | `L` | log |
-| `Shift+M` | mod | `Q` | x<sup>2</sup> |
-| `S` `C` `T` | sin, cos, tan | `R` | Square root |
-| `Shift+S` `Shift+C` `Shift+T` | Inverse sin, cos, tan | `Shift+R` | Cube root |
-| `D` | Degrees or radians | `P` `E` | π, e |
+| Key                           | Input                 | Key       | Input         |
+| ----------------------------- | --------------------- | --------- | ------------- |
+| `(` `)`                       | Parentheses           | `N`       | ln            |
+| `^`                           | x<sup>y</sup>         | `L`       | log           |
+| `Shift+M`                     | mod                   | `Q`       | x<sup>2</sup> |
+| `S` `C` `T`                   | sin, cos, tan         | `R`       | Square root   |
+| `Shift+S` `Shift+C` `Shift+T` | Inverse sin, cos, tan | `Shift+R` | Cube root     |
+| `D`                           | Degrees or radians    | `P` `E`   | π, e          |
 
 Functions apply to the number on the display, so `9` then `√` gives `3`.
 

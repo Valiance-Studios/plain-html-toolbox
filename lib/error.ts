@@ -1,4 +1,4 @@
-function wrapError(error: Error | unknown, message: string): Error {
+function wrapError(error: unknown, message: string): Error {
   if (error instanceof Error) {
     return new Error(`${message}: ${error.message}`);
   } else {
@@ -6,6 +6,4 @@ function wrapError(error: Error | unknown, message: string): Error {
   }
 }
 
-export {
-  wrapError,
-};
+export {wrapError};

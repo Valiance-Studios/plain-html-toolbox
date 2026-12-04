@@ -1,0 +1,436 @@
+<div class="calculator">
+  <div class="calculator__card">
+    <div class="calculator__top">
+      <div class="calculator__display">
+        <button
+          id="btn-toggle-mode"
+          class="calculator__key calculator__key--mode"
+          type="button"
+          title="Switch calculator view (M)"
+          data-type="action"
+          value="toggle-mode"
+        >
+          SCI
+        </button>
+        <!-- Secondary display for current expression context (e.g., "1234 +") -->
+        <div class="calculator__display-secondary" id="display-secondary"></div>
+        <!-- Primary display for active input / computed result -->
+        <div class="calculator__display-primary" id="display-primary">0</div>
+      </div>
+    </div>
+    <div class="calculator__bottom">
+      <div class="calculator__keys calculator__keys--scientific">
+        <button
+          id="btn-open-parenthesis"
+          class="calculator__key"
+          style="grid-area: sci-open"
+          type="button"
+          title="Open parenthesis"
+          data-type="action"
+          value="open-parenthesis"
+        >
+          (
+        </button>
+        <button
+          id="btn-close-parenthesis"
+          class="calculator__key"
+          style="grid-area: sci-close"
+          type="button"
+          title="Close parenthesis"
+          data-type="action"
+          value="close-parenthesis"
+        >
+          )
+        </button>
+        <button
+          id="btn-op-mod"
+          class="calculator__key"
+          style="grid-area: sci-mod"
+          type="button"
+          title="Remainder (Shift+M)"
+          data-type="operator"
+          value="mod"
+        >
+          mod
+        </button>
+        <button
+          id="btn-toggle-angle"
+          class="calculator__key"
+          style="grid-area: sci-angle"
+          type="button"
+          title="Switch between degrees and radians (D)"
+          data-type="action"
+          value="toggle-angle"
+        >
+          DEG
+        </button>
+        <button
+          id="btn-fn-sin"
+          class="calculator__key"
+          style="grid-area: sci-sin"
+          type="button"
+          title="Sine (S)"
+          data-type="function"
+          value="sin"
+        >
+          sin
+        </button>
+        <button
+          id="btn-fn-cos"
+          class="calculator__key"
+          style="grid-area: sci-cos"
+          type="button"
+          title="Cosine (C)"
+          data-type="function"
+          value="cos"
+        >
+          cos
+        </button>
+        <button
+          id="btn-fn-tan"
+          class="calculator__key"
+          style="grid-area: sci-tan"
+          type="button"
+          title="Tangent (T)"
+          data-type="function"
+          value="tan"
+        >
+          tan
+        </button>
+        <button
+          id="btn-fn-asin"
+          class="calculator__key"
+          style="grid-area: sci-asin"
+          type="button"
+          title="Inverse sine (Shift+S)"
+          data-type="function"
+          value="asin"
+        >
+          sin<sup>-1</sup>
+        </button>
+        <button
+          id="btn-fn-acos"
+          class="calculator__key"
+          style="grid-area: sci-acos"
+          type="button"
+          title="Inverse cosine (Shift+C)"
+          data-type="function"
+          value="acos"
+        >
+          cos<sup>-1</sup>
+        </button>
+        <button
+          id="btn-fn-atan"
+          class="calculator__key"
+          style="grid-area: sci-atan"
+          type="button"
+          title="Inverse tangent (Shift+T)"
+          data-type="function"
+          value="atan"
+        >
+          tan<sup>-1</sup>
+        </button>
+        <button
+          id="btn-fn-ln"
+          class="calculator__key"
+          style="grid-area: sci-ln"
+          type="button"
+          title="Natural logarithm (N)"
+          data-type="function"
+          value="ln"
+        >
+          ln
+        </button>
+        <button
+          id="btn-fn-log"
+          class="calculator__key"
+          style="grid-area: sci-log"
+          type="button"
+          title="Base-10 logarithm (L)"
+          data-type="function"
+          value="log"
+        >
+          log
+        </button>
+        <button
+          id="btn-fn-sqrt"
+          class="calculator__key"
+          style="grid-area: sci-sqrt"
+          type="button"
+          title="Square root (R)"
+          data-type="function"
+          value="sqrt"
+        >
+          &radic;
+        </button>
+        <button
+          id="btn-fn-cbrt"
+          class="calculator__key"
+          style="grid-area: sci-cbrt"
+          type="button"
+          title="Cube root (Shift+R)"
+          data-type="function"
+          value="cbrt"
+        >
+          <sup>3</sup>&radic;
+        </button>
+        <button
+          id="btn-fn-square"
+          class="calculator__key"
+          style="grid-area: sci-square"
+          type="button"
+          title="Square (Q)"
+          data-type="function"
+          value="square"
+        >
+          x<sup>2</sup>
+        </button>
+        <button
+          id="btn-op-power"
+          class="calculator__key"
+          style="grid-area: sci-power"
+          type="button"
+          title="Power (^)"
+          data-type="operator"
+          value="^"
+        >
+          x<sup>y</sup>
+        </button>
+        <button
+          id="btn-const-pi"
+          class="calculator__key"
+          style="grid-area: sci-pi"
+          type="button"
+          title="Pi (P)"
+          data-type="constant"
+          value="pi"
+        >
+          &pi;
+        </button>
+        <button
+          id="btn-const-e"
+          class="calculator__key"
+          style="grid-area: sci-e"
+          type="button"
+          title="Euler's number (E)"
+          data-type="constant"
+          value="e"
+        >
+          e
+        </button>
+      </div>
+      <div class="calculator__keys calculator__keys--basic">
+        <button
+          id="btn-all-clear"
+          class="calculator__key"
+          style="grid-area: all-clear"
+          type="button"
+          data-type="action"
+          value="all-clear"
+        >
+          AC
+        </button>
+        <button
+          id="btn-single-delete"
+          class="calculator__key"
+          style="grid-area: single-delete"
+          type="button"
+          data-type="action"
+          value="delete"
+        >
+          DEL
+        </button>
+        <button
+          id="btn-invert-sign"
+          class="calculator__key"
+          style="grid-area: invert-sign"
+          type="button"
+          data-type="action"
+          value="invert-sign"
+        >
+          +/-
+        </button>
+        <button
+          id="btn-num-7"
+          class="calculator__key"
+          style="grid-area: num-7"
+          type="button"
+          data-type="number"
+          value="7"
+        >
+          7
+        </button>
+        <button
+          id="btn-num-8"
+          class="calculator__key"
+          style="grid-area: num-8"
+          type="button"
+          data-type="number"
+          value="8"
+        >
+          8
+        </button>
+        <button
+          id="btn-num-9"
+          class="calculator__key"
+          style="grid-area: num-9"
+          type="button"
+          data-type="number"
+          value="9"
+        >
+          9
+        </button>
+        <button
+          id="btn-num-4"
+          class="calculator__key"
+          style="grid-area: num-4"
+          type="button"
+          data-type="number"
+          value="4"
+        >
+          4
+        </button>
+        <button
+          id="btn-num-5"
+          class="calculator__key"
+          style="grid-area: num-5"
+          type="button"
+          data-type="number"
+          value="5"
+        >
+          5
+        </button>
+        <button
+          id="btn-num-6"
+          class="calculator__key"
+          style="grid-area: num-6"
+          type="button"
+          data-type="number"
+          value="6"
+        >
+          6
+        </button>
+        <button
+          id="btn-num-1"
+          class="calculator__key"
+          style="grid-area: num-1"
+          type="button"
+          data-type="number"
+          value="1"
+        >
+          1
+        </button>
+        <button
+          id="btn-num-2"
+          class="calculator__key"
+          style="grid-area: num-2"
+          type="button"
+          data-type="number"
+          value="2"
+        >
+          2
+        </button>
+        <button
+          id="btn-num-3"
+          class="calculator__key"
+          style="grid-area: num-3"
+          type="button"
+          data-type="number"
+          value="3"
+        >
+          3
+        </button>
+        <button
+          id="btn-num-0"
+          class="calculator__key"
+          style="grid-area: num-0"
+          type="button"
+          data-type="number"
+          value="0"
+        >
+          0
+        </button>
+        <button
+          id="btn-num-00"
+          class="calculator__key"
+          style="grid-area: num-00"
+          type="button"
+          data-type="number"
+          value="00"
+        >
+          00
+        </button>
+        <button
+          id="btn-num-decimal"
+          class="calculator__key"
+          style="grid-area: num-decimal"
+          type="button"
+          data-type="number"
+          value="."
+        >
+          .
+        </button>
+        <button
+          id="btn-op-percent"
+          class="calculator__key calculator__key--operator"
+          style="grid-area: operator-percent"
+          type="button"
+          data-type="action"
+          value="percent"
+        >
+          %
+        </button>
+        <button
+          id="btn-op-divide"
+          class="calculator__key calculator__key--operator"
+          style="grid-area: operator-divide"
+          type="button"
+          data-type="operator"
+          value="/"
+        >
+          &divide;
+        </button>
+        <button
+          id="btn-op-multiply"
+          class="calculator__key calculator__key--operator"
+          style="grid-area: operator-multiply"
+          type="button"
+          data-type="operator"
+          value="*"
+        >
+          &times;
+        </button>
+        <button
+          id="btn-op-minus"
+          class="calculator__key calculator__key--operator"
+          style="grid-area: operator-minus"
+          type="button"
+          data-type="operator"
+          value="-"
+        >
+          -
+        </button>
+        <button
+          id="btn-op-plus"
+          class="calculator__key calculator__key--operator"
+          style="grid-area: operator-plus"
+          type="button"
+          data-type="operator"
+          value="+"
+        >
+          +
+        </button>
+        <button
+          id="btn-op-equals"
+          class="calculator__key calculator__key--operator"
+          style="grid-area: operator-equals"
+          type="button"
+          data-type="action"
+          value="calculate"
+        >
+          =
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
