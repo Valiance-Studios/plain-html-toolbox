@@ -1,0 +1,156 @@
+@layer tools {
+  /* The actions row takes the height it needs, and the note takes the rest of the stage. */
+  .notepad {
+    --notepad-font: var(--font-ui);
+    --notepad-edge: 16px;
+
+    display: grid;
+    grid-template-rows: auto minmax(8rem, 1fr);
+    gap: 12px;
+    box-sizing: border-box;
+    min-block-size: 100cqh;
+    max-inline-size: 64rem;
+    margin-inline: auto;
+    padding: var(--notepad-edge) max(var(--notepad-edge), env(safe-area-inset-right))
+      max(var(--notepad-edge), env(safe-area-inset-bottom)) max(var(--notepad-edge), env(safe-area-inset-left));
+    font-family: var(--font-ui);
+    color: var(--color-text);
+  }
+
+  .notepad--mono {
+    --notepad-font: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  }
+
+  .notepad__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .notepad__status {
+    flex: 1 1 12rem;
+    min-inline-size: 0;
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+    text-align: end;
+    text-wrap: pretty;
+    overflow-wrap: break-word;
+  }
+
+  .notepad__button {
+    box-sizing: border-box;
+    min-block-size: max(var(--target-size), 36px);
+    min-inline-size: max(var(--target-size), 36px);
+    padding: 4px 16px;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background-color: var(--color-surface);
+    color: inherit;
+    font: inherit;
+    font-size: 0.9375rem;
+    cursor: pointer;
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: var(--color-hover);
+      }
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-accent);
+      outline-offset: 2px;
+    }
+  }
+
+  .notepad__button--primary {
+    border-color: var(--color-accent);
+    background-color: var(--color-accent);
+    color: var(--color-surface);
+    font-weight: 600;
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: color-mix(in oklab, var(--color-accent) 85%, var(--color-text));
+      }
+    }
+  }
+
+  .notepad__text {
+    box-sizing: border-box;
+    inline-size: 100%;
+    block-size: 100%;
+    margin: 0;
+    padding: 16px;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background-color: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    font-family: var(--notepad-font);
+
+    /* At least 16px, so iOS doesn't zoom in when the note is focused */
+    font-size: max(1rem, 1em);
+    line-height: 1.5;
+    resize: none;
+
+    &::placeholder {
+      color: var(--color-text-muted);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-accent);
+      outline-offset: -1px;
+    }
+  }
+
+  .notepad__dialog {
+    box-sizing: border-box;
+    inline-size: min(24rem, 100vw - 32px);
+    padding: 20px;
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+    background-color: var(--color-surface);
+    color: var(--color-text);
+    font-family: var(--font-ui);
+    box-shadow: 0 12px 32px rgb(0 0 0 / 0.25);
+
+    &::backdrop {
+      background-color: var(--color-backdrop);
+    }
+  }
+
+  .notepad__dialog-title {
+    margin: 0 0 8px;
+    font-size: 1.125rem;
+    text-wrap: balance;
+  }
+
+  .notepad__dialog-text {
+    margin: 0 0 20px;
+    line-height: 1.4;
+    text-wrap: pretty;
+    overflow-wrap: anywhere;
+  }
+
+  .notepad__dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  /* Small stages give the note as much room as they can. */
+  @container toolbox-stage (width <= 540px) {
+    .notepad {
+      --notepad-edge: 8px;
+
+      gap: 8px;
+    }
+
+    .notepad__text {
+      padding: 12px;
+    }
+  }
+}

@@ -15,9 +15,12 @@ flowchart LR
   main["main.ts"] --> toolbox["Toolbox<br/>routing and mounting"]
   main --> panelClass["ToolboxPanel"]
   main --> scheme["ColorSchemeController"]
+  main -- "chooses" --> backend["StorageBackend<br/>IndexedDB"]
   toolbox -- "reads" --> registry["tools/registry.ts"]
-  registry -. "import() on first use" .-> tool["tools/&lt;tool&gt;/index.ts<br/>mount(host)"]
+  registry -. "import() on first use" .-> tool["tools/&lt;tool&gt;/index.ts<br/>mount(host, context)"]
   toolbox -- "mounts into" --> stage
+  toolbox -- "ToolContext: store, files" --> tool
+  tool -- "ToolStore" --> backend
   toolbox -- "remembers last tool" --> storage[("localStorage")]
   scheme -- "theme override" --> storage
   scheme -- "&lt;meta name=color-scheme&gt;" --> css["toolbox.css<br/>light-dark() tokens"]
@@ -26,27 +29,32 @@ flowchart LR
   bar -- "command=show-modal" --> panel
 ```
 
-| File                        | Responsibility                                                                                                                                                                                                                                  |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `index.html`                | The shell's markup: the bar, the stage, the panel, and `<template>`s the panel fills. An inline script applies a stored theme before first paint.                                                                                               |
-| `src/main.ts`               | Creates the shell's pieces and starts the toolbox.                                                                                                                                                                                              |
-| `src/shell/toolbox.ts`      | Chooses the first tool, keeps the URL in step with the tool shown, loads and mounts tools, and remembers the last one.                                                                                                                          |
-| `src/shell/toolboxPanel.ts` | Fills the panel: links to each tool, the current tool's options, and the theme choices.                                                                                                                                                         |
-| `src/shell/colorScheme.ts`  | Applies, stores, and syncs the light, dark, or system theme.                                                                                                                                                                                    |
-| `src/shell/storage.ts`      | `localStorage` that never throws, and the storage keys.                                                                                                                                                                                         |
-| `src/shell/toolbox.css`     | The cascade layers, theme tokens, and the shell's layout.                                                                                                                                                                                       |
-| `src/tools/types.ts`        | The contract between the shell and its tools.                                                                                                                                                                                                   |
-| `src/tools/registry.ts`     | Every tool, in panel order. The first is the default.                                                                                                                                                                                           |
-| `src/tools/calculator/`     | The calculator. See [The calculator](#the-calculator).                                                                                                                                                                                          |
-| `lib/error.ts`              | `wrapError` helper, reachable through the `@lib/*` path alias. Nothing uses it yet.                                                                                                                                                             |
-| `public/`                   | Files copied to the site as they are. `favicon.svg` is the icon's source, and `favicon-32.png` and `apple-touch-icon.png` are renders of it for browsers that need PNG. iOS adds its own rounded corners, so the touch icon has square corners. |
-| `.claude/skills/`           | Google Chrome's Modern Web Guidance skill for Claude Code, installed with `npx modern-web-guidance@latest install`. `skills-lock.json` records its version.                                                                                     |
+| File                            | Responsibility                                                                                                                                                                                                                                  |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `index.html`                    | The shell's markup: the bar, the stage, the panel, and `<template>`s the panel fills. An inline script applies a stored theme before first paint.                                                                                               |
+| `src/main.ts`                   | Creates the shell's pieces and starts the toolbox.                                                                                                                                                                                              |
+| `src/shell/toolbox.ts`          | Chooses the first tool, keeps the URL in step with the tool shown, loads and mounts tools, and remembers the last one.                                                                                                                          |
+| `src/shell/toolboxPanel.ts`     | Fills the panel: links to each tool, the current tool's options, and the theme choices.                                                                                                                                                         |
+| `src/shell/colorScheme.ts`      | Applies, stores, and syncs the light, dark, or system theme.                                                                                                                                                                                    |
+| `src/shell/storage.ts`          | `localStorage` that never throws, and the storage keys for the shell's preferences.                                                                                                                                                             |
+| `src/shell/toolStore.ts`        | `ToolStore`, a tool's own records, and `StorageBackend`, the swappable mechanism behind it.                                                                                                                                                     |
+| `src/shell/indexedDBBackend.ts` | The `StorageBackend` the toolbox uses: one IndexedDB database.                                                                                                                                                                                  |
+| `src/shell/files.ts`            | Opening and saving files the user picks, with the File System Access API or a file input and download link.                                                                                                                                     |
+| `src/shell/testDoubles.ts`      | An in-memory backend and stand-in file access for tests, since jsdom has neither.                                                                                                                                                               |
+| `src/shell/toolbox.css`         | The cascade layers, theme tokens, and the shell's layout.                                                                                                                                                                                       |
+| `src/tools/types.ts`            | The contract between the shell and its tools.                                                                                                                                                                                                   |
+| `src/tools/registry.ts`         | Every tool, in panel order. The first is the default.                                                                                                                                                                                           |
+| `src/tools/calculator/`         | The calculator. See [The calculator](#the-calculator).                                                                                                                                                                                          |
+| `src/tools/notepad/`            | The notepad. See [The notepad](#the-notepad).                                                                                                                                                                                                   |
+| `lib/error.ts`                  | `wrapError` helper, reachable through the `@lib/*` path alias. Nothing uses it yet.                                                                                                                                                             |
+| `public/`                       | Files copied to the site as they are. `favicon.svg` is the icon's source, and `favicon-32.png` and `apple-touch-icon.png` are renders of it for browsers that need PNG. iOS adds its own rounded corners, so the touch icon has square corners. |
+| `.claude/skills/`               | Google Chrome's Modern Web Guidance skill for Claude Code, installed with `npx modern-web-guidance@latest install`. `skills-lock.json` records its version.                                                                                     |
 
 Path aliases: `@shell/*` is `src/shell/*`, `@tools/*` is `src/tools/*`, and `@lib/*` is `lib/*`.
 
 ## Tools
 
-A tool is a folder in `src/tools/` with an `index.ts` that exports `mount(host)`. The shell passes it an empty element in the stage, and it returns the tool's options and a `destroy()` that removes its listeners. Its markup lives in a plain `.html` file, imported as text with `?raw`, and its stylesheet is imported by `index.ts`, so both load with the tool.
+A tool is a folder in `src/tools/` with an `index.ts` that exports `mount(host, context)`. The shell passes it an empty element in the stage and a `ToolContext`, and it returns the tool's options and a `destroy()` that removes its listeners. The context holds the tool's `ToolStore` and the shell's file access, so tools never reach for storage or file pickers themselves. Its markup lives in a plain `.html` file, imported as text with `?raw`, and its stylesheet is imported by `index.ts`, so both load with the tool.
 
 ```mermaid
 sequenceDiagram
@@ -60,7 +68,7 @@ sequenceDiagram
   Toolbox->>Tool: load() (import() the first time)
   Toolbox->>Toolbox: startViewTransition()
   Toolbox->>Toolbox: destroy() the old tool, empty the stage
-  Toolbox->>Tool: mount(host)
+  Toolbox->>Tool: mount(host, {store, files})
   Tool-->>Toolbox: {options, destroy}
   Toolbox->>Toolbox: Title, localStorage, listeners
   Toolbox->>User: Focuses the tool's name
@@ -73,6 +81,22 @@ Each tool has its own path, such as `/calculator`, so it can be bookmarked and s
 Links to tools are ordinary `<a href>`s. Where the Navigation API exists, the toolbox intercepts them, and the back and forward buttons, to switch tools without reloading. Elsewhere they load the page again, which starts on the linked tool, so switching works without that API.
 
 Switching destroys the old tool, so its state resets. A View Transition cross-fades between the two, using snapshots the GPU composites. Focus then moves to the tool's name in the bar, so screen readers announce the change.
+
+### Saving data
+
+Tools keep data on the device through their `ToolStore`, which reads and writes only that tool's records. Behind it is a `StorageBackend`, which `main.ts` chooses and hands to the `Toolbox`. It's IndexedDB for now: one `toolbox` database with one object store, keyed by `[toolId, key]`. Another mechanism, such as SQLite compiled to WebAssembly, can replace it by implementing `StorageBackend`, without changing any tool. Nothing is synced between devices.
+
+```mermaid
+flowchart LR
+  tool["A tool"] -- "get(key), set(key, value)" --> store["ToolStore<br/>scoped to the tool's id"]
+  store -- "get(scope, key), set(scope, key, value)" --> backend["StorageBackend"]
+  backend -. "today" .-> idb[("IndexedDB<br/>toolbox database")]
+  backend -. "could be" .-> other[("Another mechanism")]
+```
+
+The shell's own preferences, the theme and the last tool, stay in `localStorage`. The theme has to be read synchronously, by the inline script in `index.html`, before first paint, and IndexedDB can only be read asynchronously.
+
+Switching tools destroys the old one, and `destroy()` can't be awaited. Tools that hold work save as they go, and start any pending save in `destroy()`: IndexedDB finishes a write once it has started, even after the tool is gone.
 
 ### Options
 
@@ -228,6 +252,26 @@ These are deliberate choices, not oversights:
 - **A value directly before `(` multiplies the group**, so `2(3 + 4)` is `14`.
 - **`DEL` only edits a typed number.** It can't remove an opened parenthesis, which `AC` clears or `=` closes.
 - **The view isn't remembered** and resets to basic on reload or when switching tools. The angle unit survives `AC` and also resets.
+
+## The notepad
+
+| File                | Responsibility                                                                                    |
+| ------------------- | ------------------------------------------------------------------------------------------------- |
+| `notepad.html`      | The actions, the status line, the note's `<textarea>`, and the dialog that confirms replacing it. |
+| `index.ts`          | `mount()`: inserts the markup, creates a `NotepadUI`, and offers the font as an option.           |
+| `notepadUIClass.ts` | Loading, saving, importing, exporting, and the shortcuts.                                         |
+| `notepad.css`       | Its layout, which fills the stage.                                                                |
+
+It stores two records: `text`, the note, and `font`, `sans` or `mono`.
+
+- **Loading:** the note is read-only until its saved text has loaded, so typing can't be overwritten by it. If it can't be read, the notepad still works but never saves, so it can't overwrite a stored note it couldn't read, and the status line says to export instead.
+- **Saving:** after a 400ms pause in typing, and at once when the tool is destroyed, the page is hidden, or the page is left. A failed save shows in the status line and is retried on the next change.
+- **Importing** replaces the note, after a confirmation dialog if the note isn't empty. Replacing the `<textarea>`'s value clears its undo history, which is why it asks.
+- **Exporting** saves `notes.txt`. Where the File System Access API exists, its pickers choose the file. Elsewhere, a file input imports and a download exports.
+- **Shortcuts:** `Ctrl+S` or `⌘S` exports, and `Ctrl+O` or `⌘O` imports, in place of the browser's save and open, which aren't useful in a tool.
+- **The status line** is a `role="status"` live region. It changes only for imports, exports, and problems, never on each save, so screen readers aren't interrupted while typing.
+
+The note is one record shared by every tab. Two tabs editing it at once each save their own text, and the last save wins.
 
 ## Deployment
 

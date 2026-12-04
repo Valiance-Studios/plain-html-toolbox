@@ -1,6 +1,7 @@
 import type {ToolDefinition} from './types';
 
 import calculatorIcon from './calculator/icon.svg?raw';
+import notepadIcon from './notepad/icon.svg?raw';
 
 /**
  * Every tool in the toolbox, in the order the panel lists them. The first is the default.
@@ -12,5 +13,11 @@ export const TOOLS: readonly ToolDefinition[] = [
     name: 'Calculator',
     icon: calculatorIcon,
     load: () => import('./calculator'),
+  },
+  {
+    id: 'notepad',
+    name: 'Notepad',
+    icon: notepadIcon,
+    load: () => import('./notepad'),
   },
 ];

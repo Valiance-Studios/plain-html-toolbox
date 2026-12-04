@@ -6,7 +6,7 @@ Each tool follows "Adding a tool" in [CLAUDE.md](../CLAUDE.md), and gets its own
 
 ## Suggested order
 
-1. **Notepad.** Small, and it settles how tools save data, which later tools reuse.
+1. ~~**Notepad.**~~ Shipped, along with the shared storage and file access that later tools reuse.
 2. **Doodlepad.** The toolbox's Apple Pencil and GPU rendering goals, building on the notepad's storage.
 3. **Timer and stopwatch.** Quick to build, and used every day.
 4. **Compass and bubble level.** Built together, sharing the sensor and permission code.
@@ -14,12 +14,6 @@ Each tool follows "Adding a tool" in [CLAUDE.md](../CLAUDE.md), and gets its own
 After those, pick from the other ideas below by interest.
 
 ## Requested tools
-
-### Notepad
-
-- A `<textarea>` that saves automatically as you type, in IndexedDB.
-- Export and import as text files, with the File System Access API where it exists and a download link and file input elsewhere.
-- Easy. Its main value is establishing the shared storage pattern in [Shell work](#shell-work).
 
 ### Doodlepad
 
@@ -65,7 +59,8 @@ After those, pick from the other ideas below by interest.
 
 Changes the shell will need as these tools arrive. Do each with the first tool that needs it.
 
-- **Shared storage.** An IndexedDB helper in `src/shell/`, so tools save data the same way. Needed by the notepad.
-- **Saving before a switch.** Switching tools destroys the old one, so tools that hold unsaved work must save in `destroy()`, or keep saving as they go. Decide whether `destroy()` may be async, or whether the shell should keep recently used tools mounted but hidden.
+- ~~**Shared storage.**~~ Done with the notepad: each tool gets a `ToolStore` in its mount context, backed by a swappable `StorageBackend`, which is IndexedDB for now. See "Saving data" in [ARCHITECTURE.md](../ARCHITECTURE.md).
+- ~~**Saving before a switch.**~~ Decided with the notepad: `destroy()` stays synchronous. Tools save as they go and start any pending save in `destroy()`, which IndexedDB finishes after the tool is gone.
+- **SQLite storage, for comparison.** A second `StorageBackend` using SQLite compiled to WebAssembly (`@sqlite.org/sqlite-wasm`, stored in the Origin Private File System from a worker), and a setting in the panel to switch between it and IndexedDB. Mostly for the experience of comparing them: it adds the toolbox's first runtime dependency and about 1 MB of WebAssembly, and switching needs a decision about moving existing data across.
 - **Permission screen.** A shared "tap to enable" state for tools that use sensors, the microphone, or the camera, since browsers only ask for permission after a tap. Needed by the compass.
 - **Offline and installable.** A web app manifest and a service worker, so the toolbox can be installed and used offline. Worth doing once the notepad and doodlepad keep data on the device.

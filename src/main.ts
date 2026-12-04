@@ -1,5 +1,7 @@
 import '@shell/toolbox.css';
 import {ColorSchemeController} from '@shell/colorScheme';
+import {createFileAccess} from '@shell/files';
+import {createIndexedDBBackend} from '@shell/indexedDBBackend';
 import {createPreferenceStore} from '@shell/storage';
 import {Toolbox} from '@shell/toolbox';
 import {ToolboxPanel} from '@shell/toolboxPanel';
@@ -23,6 +25,11 @@ const toolbox = new Toolbox(
     title: requireElement('.toolbox__title'),
   },
   store,
+  {
+    // Tools' data. Another backend that implements StorageBackend can replace this one.
+    storage: createIndexedDBBackend(),
+    files: createFileAccess(),
+  },
 );
 
 new ToolboxPanel(requireElement('.toolbox__panel'), toolbox, colorScheme);

@@ -1,7 +1,10 @@
 import type {MountedTool, ToolDefinition, ToolModule, ToolOption} from '@tools/types';
+import type {FileAccess} from './files';
 import type {PreferenceStore} from './storage';
+import type {StorageBackend} from './toolStore';
 
 import {STORAGE_KEYS} from './storage';
+import {createToolStore} from './toolStore';
 
 const APP_NAME = 'Toolbox';
 
@@ -49,6 +52,14 @@ export interface ToolboxElements {
 }
 
 /**
+ * What the toolbox hands its tools. The storage backend is chosen here, so it can change without changing tools.
+ */
+export interface ToolServices {
+  storage: StorageBackend;
+  files: FileAccess;
+}
+
+/**
  * Shows one tool at a time, keeps the URL in step with it, and remembers it for the next visit.
  *
  * Each tool has its own path, such as `/calculator`. Where the Navigation API exists, links to those paths switch
@@ -58,6 +69,7 @@ export class Toolbox {
   private tools: readonly ToolDefinition[];
   private elements: ToolboxElements;
   private store: PreferenceStore;
+  private services: ToolServices;
   private win: Window;
   private active: {tool: ToolDefinition; mounted: MountedTool | null} | null = null;
   private request = 0;
@@ -67,11 +79,13 @@ export class Toolbox {
     tools: readonly ToolDefinition[],
     elements: ToolboxElements,
     store: PreferenceStore,
+    services: ToolServices,
     win: Window = window,
   ) {
     this.tools = tools;
     this.elements = elements;
     this.store = store;
+    this.services = services;
     this.win = win;
   }
 
@@ -168,7 +182,10 @@ export class Toolbox {
 
   private mountInto(module: ToolModule, tool: ToolDefinition, host: HTMLElement): MountedTool | null {
     try {
-      return module.mount(host);
+      return module.mount(host, {
+        store: createToolStore(this.services.storage, tool.id),
+        files: this.services.files,
+      });
     } catch (error) {
       console.error(`Couldn't start the ${tool.name} tool.`, error);
       host.replaceChildren();

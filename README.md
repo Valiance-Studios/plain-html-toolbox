@@ -7,6 +7,7 @@ A toolbox of small tools written in plain HTML, CSS, and TypeScript, with no UI 
 | Tool       | Path          | What it does                                                                     |
 | ---------- | ------------- | -------------------------------------------------------------------------------- |
 | Calculator | `/calculator` | Basic and scientific views that adapt to the screen, with full keyboard support. |
+| Notepad    | `/notepad`    | A note that saves on the device as you type, and imports and exports text files. |
 
 ## Getting started
 
@@ -53,6 +54,10 @@ The scientific view adds:
 | `D`                           | Degrees or radians    | `P` `E`   | π, e          |
 
 Functions apply to the number on the display, so `9` then `√` gives `3`.
+
+## Notepad keyboard shortcuts
+
+`Ctrl+S` or `⌘S` exports the note as a text file, and `Ctrl+O` or `⌘O` imports one.
 
 ## License
 

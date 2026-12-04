@@ -4,6 +4,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vite-plus/test';
 import indexHtml from '../../index.html?raw';
 import {ColorSchemeController} from './colorScheme';
 import {createPreferenceStore} from './storage';
+import {createTestServices} from './testDoubles';
 import {Toolbox} from './toolbox';
 import {ToolboxPanel} from './toolboxPanel';
 
@@ -65,6 +66,7 @@ describe('ToolboxPanel', () => {
         title: document.querySelector('.toolbox__title') as HTMLElement,
       },
       store,
+      createTestServices(),
     );
     new ToolboxPanel(panel(), toolbox, colorScheme);
     await toolbox.start();

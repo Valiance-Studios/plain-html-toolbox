@@ -3,6 +3,7 @@ import type {PreferenceStore} from './storage';
 
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vite-plus/test';
 import {STORAGE_KEYS} from './storage';
+import {createTestServices} from './testDoubles';
 import {resolveInitialTool, Toolbox, toolForPath} from './toolbox';
 
 function fakeTool(id: string, load?: () => Promise<ToolModule>): ToolDefinition {
@@ -84,7 +85,7 @@ describe('Toolbox', () => {
 
   it('should start on the last tool used and give it its own URL', async () => {
     const store = memoryStore({[STORAGE_KEYS.lastTool]: 'notepad'});
-    const toolbox = new Toolbox(tools, {stage, title}, store);
+    const toolbox = new Toolbox(tools, {stage, title}, store, createTestServices());
 
     await toolbox.start();
 
@@ -97,7 +98,7 @@ describe('Toolbox', () => {
 
   it('should keep the query string and hash when it rewrites the URL', async () => {
     history.replaceState(null, '', '/?source=home#top');
-    await new Toolbox(tools, {stage, title}, memoryStore()).start();
+    await new Toolbox(tools, {stage, title}, memoryStore(), createTestServices()).start();
 
     expect(location.pathname + location.search + location.hash).toBe('/calculator?source=home#top');
   });
@@ -106,9 +107,25 @@ describe('Toolbox', () => {
     const store = memoryStore();
     history.replaceState(null, '', '/notepad');
 
-    await new Toolbox(tools, {stage, title}, store).start();
+    await new Toolbox(tools, {stage, title}, store, createTestServices()).start();
 
     expect(store.get(STORAGE_KEYS.lastTool)).toBe('notepad');
+  });
+
+  it("should give a tool a store for its own records, in the toolbox's storage backend", async () => {
+    const services = createTestServices();
+    const withStore = fakeTool('notepad', () =>
+      Promise.resolve({
+        mount: (_host, {store}) => {
+          void store.set('text', 'Saved');
+          return {options: [], destroy: () => {}};
+        },
+      }),
+    );
+
+    await new Toolbox([withStore], {stage, title}, memoryStore(), services).start();
+
+    expect(await services.storage.get('notepad', 'text')).toBe('Saved');
   });
 
   it('should tell listeners once the tool is shown, and expose its options', async () => {
@@ -116,7 +133,7 @@ describe('Toolbox', () => {
     const withOptions = fakeTool('calculator', () =>
       Promise.resolve({mount: () => ({options: [option], destroy: () => {}})}),
     );
-    const toolbox = new Toolbox([withOptions], {stage, title}, memoryStore());
+    const toolbox = new Toolbox([withOptions], {stage, title}, memoryStore(), createTestServices());
     const listener = vi.fn<() => void>(() => expect(toolbox.currentOptions()).toEqual([option]));
     toolbox.onChange(listener);
 
@@ -129,7 +146,7 @@ describe('Toolbox', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const broken = fakeTool('calculator', () => Promise.reject(new Error('offline')));
 
-    const toolbox = new Toolbox([broken], {stage, title}, memoryStore());
+    const toolbox = new Toolbox([broken], {stage, title}, memoryStore(), createTestServices());
     await toolbox.start();
 
     expect(stage.querySelector('[role="alert"]')?.textContent).toContain("Calculator couldn't load");
@@ -146,7 +163,7 @@ describe('Toolbox', () => {
       }),
     );
 
-    await new Toolbox([broken], {stage, title}, memoryStore()).start();
+    await new Toolbox([broken], {stage, title}, memoryStore(), createTestServices()).start();
 
     expect(stage.querySelector('[role="alert"]')).not.toBeNull();
   });
