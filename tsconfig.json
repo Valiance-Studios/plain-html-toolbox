@@ -3,14 +3,13 @@
     "target": "es2023",
     "module": "esnext",
     "lib": ["ES2023", "DOM"],
-    "types": [
-      "vite/client",
-      "vitest/globals"
-    ],
+    "types": ["vite-plus/client"],
     "allowArbitraryExtensions": true,
     "skipLibCheck": true,
     "paths": {
       "@lib/*": ["./lib/*"],
+      "@shell/*": ["./src/shell/*"],
+      "@tools/*": ["./src/tools/*"]
     },
 
     /* Bundler mode */
@@ -26,9 +25,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": [
-    "src",
-    "lib",
-    "tests"
-  ]
+  "include": ["src", "lib", "vite.config.ts"]
 }

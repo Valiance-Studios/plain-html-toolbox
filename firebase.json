@@ -1,6 +1,12 @@
 {
   "hosting": {
-    "site": "vs-valiance-studios-dev-calculator",
-    "public": "dist"
+    "site": "vs-valiance-studios-dev-toolbox",
+    "public": "dist",
+    "rewrites": [
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ]
   }
 }

@@ -1,48 +1,156 @@
 # Architecture
 
-A static, single-page calculator built with TypeScript and Vite. It has no runtime dependencies and no backend. This document describes how the code fits together. For how to work on it, see [CLAUDE.md](CLAUDE.md).
+A static, single-page toolbox built with plain HTML, CSS, and TypeScript, using Vite+ to build. It has no runtime dependencies, no UI framework, and no backend. A small shell shows one tool at a time, and each tool is a self-contained folder under `src/tools/`. This document describes how the code fits together. For how to work on it, see [CLAUDE.md](CLAUDE.md).
 
 ## Overview
 
 ```mermaid
 flowchart LR
-  html["index.html<br/>keys and display"] -- "clicks" --> ui
-  keyboard["Keyboard"] -- "keydown" --> ui
+  subgraph page["index.html"]
+    bar["Bar<br/>toolbox button, tool name"]
+    stage["Stage<br/>size container"]
+    panel["Panel &lt;dialog&gt;<br/>tools, options, theme"]
+  end
+
+  main["main.ts"] --> toolbox["Toolbox<br/>routing and mounting"]
+  main --> panelClass["ToolboxPanel"]
+  main --> scheme["ColorSchemeController"]
+  toolbox -- "reads" --> registry["tools/registry.ts"]
+  registry -. "import() on first use" .-> tool["tools/&lt;tool&gt;/index.ts<br/>mount(host)"]
+  toolbox -- "mounts into" --> stage
+  toolbox -- "remembers last tool" --> storage[("localStorage")]
+  scheme -- "theme override" --> storage
+  scheme -- "&lt;meta name=color-scheme&gt;" --> css["toolbox.css<br/>light-dark() tokens"]
+  panelClass -- "fills" --> panel
+  panelClass -- "options" --> toolbox
+  bar -- "command=show-modal" --> panel
+```
+
+| File                        | Responsibility                                                                                                                                                                                                                                  |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `index.html`                | The shell's markup: the bar, the stage, the panel, and `<template>`s the panel fills. An inline script applies a stored theme before first paint.                                                                                               |
+| `src/main.ts`               | Creates the shell's pieces and starts the toolbox.                                                                                                                                                                                              |
+| `src/shell/toolbox.ts`      | Chooses the first tool, keeps the URL in step with the tool shown, loads and mounts tools, and remembers the last one.                                                                                                                          |
+| `src/shell/toolboxPanel.ts` | Fills the panel: links to each tool, the current tool's options, and the theme choices.                                                                                                                                                         |
+| `src/shell/colorScheme.ts`  | Applies, stores, and syncs the light, dark, or system theme.                                                                                                                                                                                    |
+| `src/shell/storage.ts`      | `localStorage` that never throws, and the storage keys.                                                                                                                                                                                         |
+| `src/shell/toolbox.css`     | The cascade layers, theme tokens, and the shell's layout.                                                                                                                                                                                       |
+| `src/tools/types.ts`        | The contract between the shell and its tools.                                                                                                                                                                                                   |
+| `src/tools/registry.ts`     | Every tool, in panel order. The first is the default.                                                                                                                                                                                           |
+| `src/tools/calculator/`     | The calculator. See [The calculator](#the-calculator).                                                                                                                                                                                          |
+| `lib/error.ts`              | `wrapError` helper, reachable through the `@lib/*` path alias. Nothing uses it yet.                                                                                                                                                             |
+| `public/`                   | Files copied to the site as they are. `favicon.svg` is the icon's source, and `favicon-32.png` and `apple-touch-icon.png` are renders of it for browsers that need PNG. iOS adds its own rounded corners, so the touch icon has square corners. |
+| `.claude/skills/`           | Google Chrome's Modern Web Guidance skill for Claude Code, installed with `npx modern-web-guidance@latest install`. `skills-lock.json` records its version.                                                                                     |
+
+Path aliases: `@shell/*` is `src/shell/*`, `@tools/*` is `src/tools/*`, and `@lib/*` is `lib/*`.
+
+## Tools
+
+A tool is a folder in `src/tools/` with an `index.ts` that exports `mount(host)`. The shell passes it an empty element in the stage, and it returns the tool's options and a `destroy()` that removes its listeners. Its markup lives in a plain `.html` file, imported as text with `?raw`, and its stylesheet is imported by `index.ts`, so both load with the tool.
+
+```mermaid
+sequenceDiagram
+  participant User
+  participant Panel as ToolboxPanel
+  participant Toolbox
+  participant Tool as tools/<id>/index.ts
+  User->>Panel: Clicks a tool's link
+  Panel->>Panel: Closes the dialog
+  Note over Toolbox: The Navigation API's navigate event,<br/>intercepted for a tool's path
+  Toolbox->>Tool: load() (import() the first time)
+  Toolbox->>Toolbox: startViewTransition()
+  Toolbox->>Toolbox: destroy() the old tool, empty the stage
+  Toolbox->>Tool: mount(host)
+  Tool-->>Toolbox: {options, destroy}
+  Toolbox->>Toolbox: Title, localStorage, listeners
+  Toolbox->>User: Focuses the tool's name
+```
+
+### Routing
+
+Each tool has its own path, such as `/calculator`, so it can be bookmarked and shared. A visit to any other path, including `/`, opens the tool from the last visit, or the first tool, and rewrites the URL to that tool's path. Firebase Hosting and the Vite dev server answer every path with `index.html`.
+
+Links to tools are ordinary `<a href>`s. Where the Navigation API exists, the toolbox intercepts them, and the back and forward buttons, to switch tools without reloading. Elsewhere they load the page again, which starts on the linked tool, so switching works without that API.
+
+Switching destroys the old tool, so its state resets. A View Transition cross-fades between the two, using snapshots the GPU composites. Focus then moves to the tool's name in the bar, so screen readers announce the change.
+
+### Options
+
+`MountedTool.options` lists a tool's settings as groups of choices, which the panel shows as radio buttons. The panel reads each option's `value()` whenever it opens, so a tool can also change a setting from its own controls. The calculator does both: its view is a panel option and also the `SCI`/`BASIC` key on its display, because real calculators have mode keys of their own.
+
+### Keyboard
+
+Tools may listen for keys on `window`. The shell keeps its own keys away from them:
+
+- The panel stops every `keydown` from leaving it, so typing in it doesn't operate the tool behind it. Esc and Tab still work, because those are the browser's default actions, not listeners.
+- The bar stops `Enter` and `Space` from leaving it, so they press its buttons rather than, for example, computing a result.
+
+## The shell
+
+### Layout
+
+`body` is a grid of two rows: the bar, at the height it needs, and the stage, which takes the rest. The stage is a size container named `toolbox-stage`. Tools lay themselves out with container queries against it instead of media queries against the viewport, so they account for the bar without knowing about it. A tool taller than the stage scrolls inside it, and the page itself never scrolls.
+
+### Panel
+
+The panel is a native `<dialog>` opened with `showModal()` through an invoker button (`command="show-modal"`). The browser provides focus containment, Esc and back-gesture closing, the backdrop, and returning focus to the button. `closedby="any"` adds closing by clicking outside, with a small script fallback for Safari, which doesn't support it yet.
+
+At 541px wide or more, it's a card below the toolbox button. Narrower, it's a sheet from the bottom edge, within reach of a thumb. It fades and slides with `opacity` and `translate`, which the GPU composites, and only fades for people who prefer reduced motion.
+
+### Theme
+
+The theme follows the system unless someone picks Light or Dark in the panel. That choice is stored, and `<meta name="color-scheme">` is set to it, or to `light dark` for the system. The stylesheet maps the `<meta>` to the `color-scheme` property on `:root`, so every `light-dark()` colour, and native controls and scrollbars, follow it. The inline script in `index.html` applies a stored choice before first paint, so the page never flashes the wrong theme. A change in another tab arrives through the `storage` event. `theme-color` is set from the bar's computed colour, so the browser's toolbar matches.
+
+The theme lives in the panel, not the bar. Switching it is a rare, deliberate choice, and the panel has room to show all three options, including what the system setting currently is.
+
+### Styles
+
+Stylesheets use BEM class names (`block__element--modifier`) and cascade layers, declared in `toolbox.css` from lowest to highest priority: `base`, `shell`, and `tools`. Each tool's stylesheet goes in `tools`. Colours are `light-dark()` pairs, so both themes are defined together.
+
+### Browser support
+
+The toolbox targets current browsers ([Baseline](https://web.dev/baseline) newly available): it relies on invoker commands, `light-dark()`, `@starting-style`, container queries, and `@property`. The Navigation API, View Transitions, and `closedby` are progressive enhancements, as described above.
+
+## The calculator
+
+| File                     | Responsibility                                                                                                |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `calculator.html`        | Every key and the display. Keys declare what they do through `data-type` and `value`.                         |
+| `index.ts`               | `mount()`: inserts the markup, creates a `Calculator` and a `CalculatorUI`, and offers the view as an option. |
+| `calculatorUIClass.ts`   | Turns clicks and key presses into `Calculator` calls, then renders the result. Owns the current view.         |
+| `calculatorClass.ts`     | The engine: entry, pending operations, and evaluation. Never touches the DOM. Owns the angle unit.            |
+| `operators.ts`           | Table of two-operand operators: symbol, precedence, associativity, and behaviour.                             |
+| `scientificFunctions.ts` | Tables of one-operand functions and constants, plus angle conversion.                                         |
+| `calculator.css`         | Theme variables and every layout.                                                                             |
+| `icon.svg`               | The calculator's icon in the panel.                                                                           |
+| `*.test.ts`              | Vitest unit tests for the engine, and integration tests that mount the real `calculator.html` (jsdom).        |
+
+```mermaid
+flowchart LR
+  html["calculator.html<br/>keys and display"] -- "clicks" --> ui
+  keyboard["Keyboard"] -- "keydown on window" --> ui
   ui["CalculatorUI<br/>input and rendering"] -- "method calls" --> calc["Calculator<br/>expression state"]
   calc -- "looks up" --> ops["operators.ts"]
   calc -- "looks up" --> fns["scientificFunctions.ts"]
-  ui -- "text, --display-length,<br/>body data-mode" --> css["main.css<br/>layouts and theme"]
+  ui -- "text, --display-length,<br/>calculator--scientific" --> css["calculator.css<br/>layouts and theme"]
 ```
 
-| File | Responsibility |
-|---|---|
-| `index.html` | Every key and the display. Keys declare what they do through `data-type` and `value`. |
-| `src/main.ts` | Creates a `Calculator` and a `CalculatorUI`. |
-| `src/calculatorUIClass.ts` | Turns clicks and key presses into `Calculator` calls, then renders the result. Owns the current view. |
-| `src/calculatorClass.ts` | The engine: entry, pending operations, and evaluation. Never touches the DOM. Owns the angle unit. |
-| `src/operators.ts` | Table of two-operand operators: symbol, precedence, associativity, and behaviour. |
-| `src/scientificFunctions.ts` | Tables of one-operand functions and constants, plus angle conversion. |
-| `src/styles/main.css` | Theme variables and every layout. |
-| `lib/error.ts` | `wrapError` helper, reachable through the `@lib/*` path alias. Nothing uses it yet. |
-| `public/` | Files copied to the site as they are. `favicon.svg` is the icon's source, and `favicon-32.png` and `apple-touch-icon.png` are renders of it for browsers that need PNG. iOS adds its own rounded corners, so the touch icon has square corners. |
-| `tests/` | Vitest unit tests for the engine, and integration tests for the UI against a small DOM fixture (jsdom). |
+### Input flow
 
-## Input flow
-
-1. A key press reaches `CalculatorUI` in one of two ways. A single delegated click listener on `.calculator-wrapper` reads the button's `data-type` and `value`. A `keydown` listener on `window` maps the key to the same pair in `mapKeyboardToInput`.
+1. A key press reaches `CalculatorUI` in one of two ways. A single delegated click listener on `.calculator` reads the button's `data-type` and `value`. A `keydown` listener on `window` maps the key to the same pair in `mapKeyboardToInput`. Every listener shares an `AbortController`, which `destroy()` aborts.
 2. `handleInput` dispatches on the type, and every input ends by calling `updateDisplay`:
 
-| `data-type` | `value` | Result |
-|---|---|---|
-| `number` | Digits, `00`, `.` | `Calculator.appendNumber` |
-| `operator` | A key of `OPERATORS` | `Calculator.chooseOperation` |
-| `function` | A key of `SCIENTIFIC_FUNCTIONS` | `Calculator.applyFunction` |
-| `constant` | A key of `SCIENTIFIC_CONSTANTS` | `Calculator.enterConstant` |
-| `action` | A key of `CalculatorUI.actions` | Clear, delete, compute, percent, parentheses, and the view and angle toggles |
+| `data-type` | `value`                         | Result                                                                       |
+| ----------- | ------------------------------- | ---------------------------------------------------------------------------- |
+| `number`    | Digits, `00`, `.`               | `Calculator.appendNumber`                                                    |
+| `operator`  | A key of `OPERATORS`            | `Calculator.chooseOperation`                                                 |
+| `function`  | A key of `SCIENTIFIC_FUNCTIONS` | `Calculator.applyFunction`                                                   |
+| `constant`  | A key of `SCIENTIFIC_CONSTANTS` | `Calculator.enterConstant`                                                   |
+| `action`    | A key of `CalculatorUI.actions` | Clear, delete, compute, percent, parentheses, and the view and angle toggles |
 
 Keyboard mapping ignores any key held with Cmd, Ctrl, or Alt, so browser shortcuts keep working. Scientific hotkeys (`SCIENTIFIC_HOTKEYS`) apply only in the scientific view, where they can't intercept ordinary typing.
 
-## The engine
+### The engine
 
 `Calculator` evaluates as keys are pressed, using a variant of the shunting-yard algorithm. It has two main pieces of state:
 
@@ -51,63 +159,65 @@ Keyboard mapping ignores any key held with Cmd, Ctrl, or Alt, so browser shortcu
 
 Choosing an operator resolves every pending operation that binds at least as tightly, and then pushes the new one. Right-associative operators resolve only what binds strictly tighter.
 
-| Keys | `pending` | `currentOperand` | Why |
-|---|---|---|---|
-| `2 +` | `2 +` | `2` | Waiting for a right-hand side |
-| `3 ×` | `2 +`, `3 ×` | `3` | `×` binds tighter than `+`, so `+` has to wait |
-| `4` | `2 +`, `3 ×` | `4` | Typing only changes the entry |
-| `+` | `14 +` | `14` | `+` resolves `3 × 4`, then `2 + 12` |
+| Keys  | `pending`    | `currentOperand` | Why                                            |
+| ----- | ------------ | ---------------- | ---------------------------------------------- |
+| `2 +` | `2 +`        | `2`              | Waiting for a right-hand side                  |
+| `3 ×` | `2 +`, `3 ×` | `3`              | `×` binds tighter than `+`, so `+` has to wait |
+| `4`   | `2 +`, `3 ×` | `4`              | Typing only changes the entry                  |
+| `+`   | `14 +`       | `14`             | `+` resolves `3 × 4`, then `2 + 12`            |
 
 `reducePending` does this work and stops at any `'('`. `closeParenthesis` reduces to the nearest marker and removes it, while `compute` reduces and removes markers until the stack is empty.
 
-### Entry flags
+#### Entry flags
 
-| Flag | Meaning |
-|---|---|
-| `shouldResetScreen` | The next digit starts a new number rather than appending. |
+| Flag                | Meaning                                                                                                                                                    |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shouldResetScreen` | The next digit starts a new number rather than appending.                                                                                                  |
 | `isOperandComputed` | The operand was produced by `%`, a function, a constant, or `)`, rather than typed. Typing replaces it, but operators still treat it as a right-hand side. |
-| `isEvaluated` | A result was just produced, so the expression line is empty. |
+| `isEvaluated`       | A result was just produced, so the expression line is empty.                                                                                               |
 
 `hasSecondOperand()` combines the first two. It decides whether a second operator in a row replaces the first, and whether the expression line shows the current operand.
 
-### Results and errors
+#### Results and errors
 
 - Any non-finite result enters the error state, so operators and functions don't need their own checks for cases such as dividing by zero, `√-1`, or `ln 0`.
 - `formatResult` rounds to 12 decimal places to hide floating-point noise. It skips rounding at `1e15` and above, where scaling could overflow, and keeps very small results that would otherwise round to 0.
 - Trigonometry snaps results below `1e-12` to 0, so `sin(180°)` is exactly `0` and `tan(90°)` is an error instead of a huge number.
 - Pressing `=` again repeats the last operation, using `lastOperation` and `lastOperand`.
 
-## Views and layouts
+### Views and layouts
 
-Which layout appears depends on two independent inputs. Viewport size comes from media queries, with no device detection. The view comes from `data-mode` on `<body>`, set by `CalculatorUI`. Keys are placed by named `grid-area` values in `index.html`, so a layout only has to rearrange names.
+Which layout appears depends on two independent inputs. Stage size comes from container queries against `toolbox-stage`, with no device detection. The view comes from the `calculator--scientific` class on `.calculator`, set by `CalculatorUI`. Keys are placed by named `grid-area` values in `calculator.html`, so a layout only has to rearrange names.
 
-| Viewport | Basic view | Scientific view |
-|---|---|---|
-| 900px or wider and over 580px tall | 500 × 560 card, scaled, 6 × 4 keys | 900 × 560 card, scaled, 5 × 4 scientific keys beside 6 × 4 basic keys |
-| 541–899px wide and over 580px tall | 500 × 560 card, scaled, 6 × 4 keys | 500 × 670 card, scaled, 6 × 3 scientific keys above 6 × 4 basic keys |
-| 541px or wider and 580px tall or less | Full screen, 6 × 4 keys | Full screen, 5 × 4 scientific keys beside 6 × 4 basic keys |
-| 540px wide or less | Full screen, 4 × 6 keys | Full screen, 6 × 3 scientific keys above 4 × 6 basic keys |
+| Stage                                 | Basic view                         | Scientific view                                                       |
+| ------------------------------------- | ---------------------------------- | --------------------------------------------------------------------- |
+| 900px or wider and over 580px tall    | 500 × 560 card, scaled, 6 × 4 keys | 900 × 560 card, scaled, 5 × 4 scientific keys beside 6 × 4 basic keys |
+| 541–899px wide and over 580px tall    | 500 × 560 card, scaled, 6 × 4 keys | 500 × 670 card, scaled, 6 × 3 scientific keys above 6 × 4 basic keys  |
+| 541px or wider and 580px tall or less | Fills the stage, 6 × 4 keys        | Fills the stage, 5 × 4 scientific keys beside 6 × 4 basic keys        |
+| 540px wide or less                    | Fills the stage, 4 × 6 keys        | Fills the stage, 6 × 3 scientific keys above 4 × 6 basic keys         |
 
-The card layouts are centred both ways with auto margins, which fall to zero if a card is taller than the screen, so its top stays reachable by scrolling.
+The stage is the viewport minus the 49px bar, so the height thresholds fall at a 629/630px tall viewport.
 
-Cards scale with the viewport through `--unit`, the size of one design pixel. `--card-width` and `--card-height` give the card's proportions, and `--unit` grows it to 90% of the viewport in whichever direction runs out first, between 1px and 2px. Card sizes are multiples of `--unit`, so keys, text, and spacing keep their proportions. The compact layouts fix it at 1px.
+`.calculator` fills the stage and centres `.calculator__card` both ways with auto margins, which fall to zero if the card is taller than the stage, so its top stays reachable by scrolling.
 
-The compact full-screen layouts share these behaviours:
+Cards scale with the stage through `--unit`, the size of one design pixel. `--card-width` and `--card-height` give the card's proportions, and `--unit` grows it to 90% of the stage in whichever direction runs out first, between 1px and 2px. Card sizes are multiples of `--unit`, so keys, text, and spacing keep their proportions. The compact layouts fix it at 1px. `--unit` is registered with `@property` as a `<length>`, so it resolves on `.calculator`. Otherwise its `cqw` and `cqh` would be re-evaluated wherever it's used, and inside the display, which is its own container, they'd measure the display.
 
-- **Minimum heights:** key rows use `minmax(var(--key-min-height), 1fr)`. Below that height the page scrolls rather than squashing the keys.
+The compact layouts that fill the stage share these behaviours:
+
+- **Minimum heights:** key rows use `minmax(var(--key-min-height), 1fr)`. Below that height the stage scrolls rather than squashing the keys.
 - **Sticky display:** the display stays pinned while the keys scroll.
-- **Sharing spare height:** in portrait, the display and keys each start at the height they need and share what's left, so the display gives up its spare height before the page scrolls.
-- **Safe areas:** padding respects device notches and home bars through `env(safe-area-inset-*)`.
+- **Sharing spare height:** in portrait, the display and keys each start at the height they need and share what's left, so the display gives up its spare height before the stage scrolls.
+- **Safe areas:** side and bottom padding respects device notches and home bars through `env(safe-area-inset-*)`. The bar handles the top.
 
-### Display text
+#### Display text
 
-`CalculatorUI` publishes each display line's character count as `--display-length`. The stylesheet uses it with container query units to shrink text that wouldn't fit on one line, so no measuring is needed. The left padding of `.calculator-display` keeps text clear of the view toggle.
+`CalculatorUI` publishes each display line's character count as `--display-length`. The stylesheet uses it with container query units to shrink text that wouldn't fit on one line, so no measuring is needed. The left padding of `.calculator__display` keeps text clear of the view toggle.
 
-### Theme
+#### Theme
 
-Colours are custom properties on `:root`, and layout sizes are custom properties on `body`, where the view's `data-mode` can change them. Layouts override them in media queries. `--color-key-standard-active` is lighter on touch screens, where there's no hover state to contrast a press with.
+Colours are `light-dark()` custom properties on `.calculator`, so they follow the toolbox's theme. Layout sizes are custom properties there too, where the view's modifier class can change them, and the container queries override them. `--color-key-standard-active` is stronger on touch screens, where there's no hover state to contrast a press with.
 
-## Behaviour decisions
+### Behaviour decisions
 
 These are deliberate choices, not oversights:
 
@@ -117,7 +227,7 @@ These are deliberate choices, not oversights:
 - **Functions apply to the number on the display**, like `%` and `+/-`, so `9` then `√` gives `3`. The expression line shows the result, not the function.
 - **A value directly before `(` multiplies the group**, so `2(3 + 4)` is `14`.
 - **`DEL` only edits a typed number.** It can't remove an opened parenthesis, which `AC` clears or `=` closes.
-- **The view isn't remembered** and resets to basic on reload. The angle unit survives `AC` and also resets on reload.
+- **The view isn't remembered** and resets to basic on reload or when switching tools. The angle unit survives `AC` and also resets.
 
 ## Deployment
 
@@ -125,10 +235,12 @@ The site is static files on Firebase Hosting, with no Firebase SDK, Authenticati
 
 ```mermaid
 flowchart LR
-  source["Source"] -- "npm run deploy:<br/>lint, test, build" --> dist["dist/"]
-  dist -- "firebase deploy --only hosting" --> site["vs-valiance-studios-dev-calculator<br/>site"]
+  source["Source"] -- "npm run deploy:<br/>check, test, build" --> dist["dist/"]
+  dist -- "firebase deploy --only hosting" --> site["vs-valiance-studios-dev-toolbox<br/>site"]
   project["vs-valiance-studios-dev<br/>project"] -. "hosts this and other sites" .-> site
   site -- "HTTPS" --> visitors["Public visitors"]
 ```
 
-The project hosts other sites too, so `hosting.site` in `firebase.json` must stay set. Without it, a deploy targets the project's default site. `.firebaserc` selects the project.
+The project hosts other sites too, so `hosting.site` in `firebase.json` must stay set. Without it, a deploy targets the project's default site. `.firebaserc` selects the project. `firebase.json` rewrites every path to `index.html`, so each tool's path loads the toolbox.
+
+The previous calculator-only site, `vs-valiance-studios-dev-calculator`, is no longer deployed from this repository.

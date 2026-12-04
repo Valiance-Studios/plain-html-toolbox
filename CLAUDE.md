@@ -4,20 +4,26 @@ Guidance for working in this repository. Read [ARCHITECTURE.md](ARCHITECTURE.md)
 
 ## Commands
 
-- `npm run dev`: start the Vite dev server.
-- `npx vitest run`: run the tests once. `npm test` starts watch mode, which never exits.
-- `npm run lint`: check style. `npm run lint:fix` corrects most problems.
-- `npx tsc`: type check. It emits nothing.
-- `npm run build`: type check and build to `dist/`.
-- `npm run deploy`: run lint and tests, build, and publish to Firebase Hosting. It uses a globally installed Firebase CLI, and it changes the public site, so run it only when asked.
+The project uses [Vite+](https://viteplus.dev). The global `vp` CLI is installed; `npx vp` runs the project's own.
 
-Run the tests, lint, and type check before calling work finished.
+- `vp dev`: start the dev server.
+- `vp check`: check formatting (Oxfmt), lint (Oxlint), and types together. `vp check --fix` formats and fixes what it can.
+- `vp test run`: run the tests once. `vp test` starts watch mode, which never exits.
+- `vp build`: build to `dist/`. `npm run build` runs `vp check` first.
+- `npm run deploy`: check, test, build, and publish to Firebase Hosting. It uses a globally installed Firebase CLI, and it changes the public site, so run it only when asked.
+
+`vp <command>` runs Vite+'s built-in command, and `vpr <script>` runs a `package.json` script of the same name. Run `vp check` and `vp test run` before calling work finished.
 
 ## Code conventions
 
+- The UI is plain HTML, CSS, and TypeScript. Don't add a UI framework.
+- Use the `modern-web-guidance` skill in `.claude/skills/` before writing HTML, CSS, or browser-side TypeScript, and follow its guides unless this file says otherwise.
+
 ### TypeScript imports
 
-Import types with their own `import type` statements, above the other imports and separated from them by one blank line. Don't use inline `type` modifiers. Lint enforces this, and `npm run lint:fix` corrects it.
+Import types with their own `import type` statements, above the other imports and separated from them by one blank line. Don't use inline `type` modifiers. Oxlint enforces the separate statements, and `vp check --fix` splits inline ones out.
+
+Within each block, put multi-line imports first, each followed by a blank line, then the single-line imports with no blank lines between them. Order them by category, such as packages before aliases before relative paths. Place imports by hand: Oxfmt's import sorting is off, because it can't keep multi-line imports above single-line ones.
 
 ```ts
 import type {Operation} from './operators';
@@ -26,38 +32,56 @@ import type {AngleUnit} from './scientificFunctions';
 import {OPERATORS} from './operators';
 ```
 
+Use the path aliases `@shell/*` and `@tools/*` to reach across areas, and relative imports within a tool.
+
+### CSS
+
+- Name classes with BEM: `block`, `block__element`, `block--modifier`. Each tool is its own block, named after it.
+- Put a tool's rules in `@layer tools` and scope every selector to its block, because a tool's stylesheet stays loaded after switching away from it.
+- Write colours as `light-dark()` pairs so both themes are defined together. Reuse the existing custom properties rather than writing new colour values where one fits, so every view keeps the same theme.
+- Lay tools out with container queries against `toolbox-stage`, not media queries against the viewport, so the bar's height is accounted for. Media queries are still right for input and preferences, such as `hover`, `pointer`, and `prefers-reduced-motion`.
+- Don't add device detection.
+- Don't add `user-scalable=no` to the viewport tag. People need to be able to zoom.
+
 ### Structure
 
 - Keep the DOM out of `Calculator`. It should stay testable without a browser.
 - Prefer adding a table entry over adding a branch. Operators and functions are data, and `CalculatorUI.actions` is a lookup.
 - Let non-finite results reach the existing error handling, rather than checking for individual cases.
-- Reuse the CSS custom properties rather than writing new colour values, so every view keeps the same theme.
-- Don't add device detection. Layouts respond to viewport size through media queries.
-- Don't add `user-scalable=no` to the viewport tag. People need to be able to zoom.
 
 ## Common changes
 
-### Adding a scientific key
+### Adding a tool
 
-1. Add the behaviour to the table in `src/operators.ts` or `src/scientificFunctions.ts`. Operators also need a precedence.
-2. Add the button to `.calculator-keys-scientific` in `index.html`, with a `grid-area`, a `data-type`, a `value`, and a `title` naming its hotkey.
-3. Place its `grid-area` in **both** scientific templates in `src/styles/main.css`: the 5 × 4 one beside the basic keys and the 6 × 3 one above them. Both are currently full, so they have to grow or lose a span.
+1. Create `src/tools/<id>/` with `index.ts` exporting `mount(host): MountedTool`, its markup in `<id>.html` (imported with `?raw`), its stylesheet in `<id>.css` (imported by `index.ts`), and a 24 × 24 `icon.svg` that uses `currentColor`.
+2. Remove every listener in `destroy()`, including those on `window` and `document`. An `AbortController` shared by all of them makes this one call.
+3. Return any settings the panel should show as `options`.
+4. Add the tool to `TOOLS` in `src/tools/registry.ts`, and to the table in `README.md`. Its `id` becomes its URL path and its stored value, so don't change it once published.
+5. Add tests next to it that mount its real markup.
+
+### Adding a calculator scientific key
+
+1. Add the behaviour to the table in `src/tools/calculator/operators.ts` or `scientificFunctions.ts`. Operators also need a precedence.
+2. Add the button to `.calculator__keys--scientific` in `calculator.html`, with a `grid-area`, a `data-type`, a `value`, and a `title` naming its hotkey.
+3. Place its `grid-area` in **both** scientific templates in `calculator.css`: the 5 × 4 one beside the basic keys and the 6 × 3 one above them. Both are currently full, so they have to grow or lose a span.
 4. Add the hotkey to `SCIENTIFIC_HOTKEYS`, and to the table in `README.md`.
 5. Add engine tests and, if it has a hotkey, a UI test.
 
-### Adding an action
+### Adding a calculator action
 
 Add the method to `Calculator`, an entry to `CalculatorUI.actions`, and a key or hotkey that uses it.
 
 ## Testing
 
-- `tests/calculatorUI.test.ts` builds its own small DOM fixture rather than loading `index.html`. New elements that `CalculatorUI` requires must be added to the fixture, and a wrong `value` in `index.html` won't fail these tests. The `%` key once failed in exactly this way.
-- `CalculatorUI` never removes its `window` listeners, so that test file's `afterEach` removes them. Keep that cleanup, or instances from earlier tests will handle later key presses.
-- jsdom doesn't evaluate media queries or calculate layout, so the tests can't catch layout bugs. After changing `index.html` or the CSS, run the app in a real browser and press real keys.
-    - Playwright isn't a project dependency. Install `playwright-core` in a temporary directory outside the repo and launch it with `channel: 'chrome'`.
-    - Check both views at 320×568, 393×852, 400×400, 320×300, 852×393, 568×320, 600×581, 768×1024, 820×1180, 1180×820, and 1280×800, plus both sides of each breakpoint: 540/541px wide and 580/581px tall.
-    - Check that the display and keys don't overlap, that keys keep their minimum height, and that there's no sideways scrolling. Look at screenshots too.
-    - Device emulation doesn't cover notches, Safari's toolbars, or iOS pressed-key styling. Say so when reporting, unless they've been checked on a real phone.
+- Tests sit next to the code they test, as `*.test.ts`. They import from `vite-plus/test`, not globals.
+- UI tests mount the real markup: `calculatorUI.test.ts` mounts `calculator.html`, and `toolboxPanel.test.ts` loads `index.html`. Each `afterEach` calls the tool's `destroy()`, or instances from earlier tests would handle later key presses.
+- jsdom has no `matchMedia`, so tests that create a `ColorSchemeController` stub it.
+- jsdom doesn't evaluate media or container queries or calculate layout, so the tests can't catch layout bugs. After changing markup or CSS, run the app in a real browser and press real keys.
+  - Playwright isn't a project dependency. Install `playwright-core` in a temporary directory outside the repo and launch it with `channel: 'chrome'`.
+  - Check each tool in both themes at 320×568, 393×852, 400×400, 320×300, 852×393, 568×320, 600×581, 768×1024, 820×1180, 1180×820, and 1280×800. For the calculator, check both views, plus both sides of each breakpoint: 540/541px wide, and 629/630px tall, where the stage is 580/581px.
+  - Check that the display and keys don't overlap, that keys keep their minimum height, and that there's no sideways scrolling. Look at screenshots too.
+  - Check the panel with the keyboard: Tab to the toolbox button, Enter opens it, keys typed in it don't reach the tool, and Esc closes it and returns focus.
+  - Device emulation doesn't cover notches, Safari's toolbars, or iOS pressed-key styling. Say so when reporting, unless they've been checked on a real phone.
 
 ## Git
 
@@ -69,6 +93,7 @@ Add the method to `Calculator`, an entry to `CalculatorUI.actions`, and a key or
 
 These are existing behaviours, left alone so far. Don't fix them as a side effect of other work without mentioning it:
 
-- No `font-family` is set on `body`, so the display uses the browser's default serif font while keys use the system font.
+- The calculator sets no `font-family`, so its display uses the browser's default serif font while its keys use the system font. The shell's bar and panel use the system UI font.
 - The expression line repeats the primary display while the first number is typed, and stays empty while a new number is typed after a result.
 - `lib/error.ts` and the `@lib/*` path alias aren't used yet.
+- At the smallest phone sizes (320×568 in the scientific view, and landscape phones about 350px tall or less), the bar leaves too little height for the calculator's minimum key sizes, so its keys scroll under the sticky display.
