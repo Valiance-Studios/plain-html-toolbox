@@ -113,7 +113,7 @@ describe('ToolboxPanel', () => {
     const theme = panel().querySelector('.toolbox__choices--theme') as HTMLFieldSetElement;
 
     expect(theme.querySelector<HTMLInputElement>('input[value="system"]')?.checked).toBe(true);
-    expect(theme.querySelector('.toolbox__choice-detail')?.textContent).toBe('(currently dark)');
+    expect(theme.querySelector('.toolbox__choice-detail')?.textContent).toBe('(Dark)');
 
     theme.querySelector<HTMLInputElement>('input[value="light"]')?.click();
 
