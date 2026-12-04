@@ -78,7 +78,7 @@ Add the method to `Calculator`, an entry to `CalculatorUI.actions`, and a key or
 
 - Tests sit next to the code they test, as `*.test.ts`. They import from `vite-plus/test`, not globals.
 - UI tests mount the real markup: `calculatorUI.test.ts` mounts `calculator.html`, and `toolboxPanel.test.ts` loads `index.html`. Each `afterEach` calls the tool's `destroy()`, or instances from earlier tests would handle later key presses.
-- jsdom has no `matchMedia`, so tests that create a `ColorSchemeController` stub it. It has no IndexedDB, file pickers, `URL.createObjectURL`, or modal `<dialog>` methods either, so tests use `@shell/testDoubles` and stub the rest.
+- jsdom has no `matchMedia`, so tests that create a `ColorSchemeController` stub it. It has no IndexedDB, file pickers, `URL.createObjectURL`, or modal `<dialog>` methods either, so tool tests use `@shell/testDoubles` and stub the rest. `indexedDBBackend.test.ts` runs the real backend against `fake-indexeddb`, with a new `IDBFactory` per test.
 - jsdom doesn't evaluate media or container queries or calculate layout, so the tests can't catch layout bugs. After changing markup or CSS, run the app in a real browser and press real keys.
   - Playwright isn't a project dependency. Install `playwright-core` in a temporary directory outside the repo and launch it with `channel: 'chrome'`.
   - Check each tool in both themes at 320×568, 393×852, 400×400, 320×300, 852×393, 568×320, 600×581, 768×1024, 820×1180, 1180×820, and 1280×800. For the calculator, check both views, plus both sides of each breakpoint: 540/541px wide, and 629/630px tall, where the stage is 580/581px.
