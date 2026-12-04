@@ -2,6 +2,7 @@ import type {ToolOption} from '@tools/types';
 import type {ColorScheme, ColorSchemeController, ColorSchemePreference} from './colorScheme';
 import type {Toolbox} from './toolbox';
 
+import {addLightDismissFallback} from './lightDismiss';
 import {toolPath} from './toolbox';
 
 function requireElement<T extends Element>(root: ParentNode, selector: string): T {
@@ -27,7 +28,8 @@ function isColorSchemePreference(value: string): value is ColorSchemePreference 
  * The toolbox's modal panel: the tool list, the current tool's options, and the theme.
  *
  * It's a native `<dialog>` opened with `showModal()` by an invoker button in `index.html`, so the browser handles
- * focus, Esc, and returning focus to the button. `closedby="any"` adds closing by clicking outside it.
+ * focus, Esc, and returning focus to the button. `closedby="any"` adds closing by clicking outside it, with a
+ * fallback where it isn't supported.
  */
 export class ToolboxPanel {
   private dialog: HTMLDialogElement;
@@ -43,7 +45,7 @@ export class ToolboxPanel {
     this.renderToolList();
     this.initThemeChoices();
     this.isolateKeys();
-    this.addLightDismissFallback();
+    addLightDismissFallback(dialog);
 
     toolbox.onChange(() => {
       this.markCurrentTool();
@@ -165,31 +167,5 @@ export class ToolboxPanel {
    */
   private isolateKeys(): void {
     this.dialog.addEventListener('keydown', (event) => event.stopPropagation());
-  }
-
-  /**
-   * Safari doesn't support `closedby` yet. Without this, Esc and the close button still work there.
-   */
-  private addLightDismissFallback(): void {
-    if ('closedBy' in HTMLDialogElement.prototype) return;
-
-    // The pointer position, not the event target: the dialog is also the target for its own padding.
-    const isOutside = (event: PointerEvent): boolean => {
-      const rect = this.dialog.getBoundingClientRect();
-      return (
-        event.clientX < rect.left ||
-        event.clientX > rect.right ||
-        event.clientY < rect.top ||
-        event.clientY > rect.bottom
-      );
-    };
-
-    let pressedOutside = false;
-    this.dialog.addEventListener('pointerdown', (event) => {
-      pressedOutside = isOutside(event);
-    });
-    this.dialog.addEventListener('pointerup', (event) => {
-      if (pressedOutside && isOutside(event)) this.dialog.close();
-    });
   }
 }

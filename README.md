@@ -4,10 +4,10 @@ A toolbox of small tools written in plain HTML, CSS, and TypeScript, with no UI 
 
 ## Tools
 
-| Tool       | Path          | What it does                                                                     |
-| ---------- | ------------- | -------------------------------------------------------------------------------- |
-| Calculator | `/calculator` | Basic and scientific views that adapt to the screen, with full keyboard support. |
-| Notepad    | `/notepad`    | A note that saves on the device as you type, and imports and exports text files. |
+| Tool       | Path          | What it does                                                                                                                    |
+| ---------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Calculator | `/calculator` | Basic and scientific views that adapt to the screen, with full keyboard support.                                                |
+| Notepad    | `/notepad`    | Text notes and sketches that save on the device as you go. Sketches respond to pen pressure and tilt, and export as PNG or SVG. |
 
 ## Getting started
 
@@ -57,7 +57,12 @@ Functions apply to the number on the display, so `9` then `√` gives `3`.
 
 ## Notepad keyboard shortcuts
 
-`Ctrl+S` or `⌘S` exports the note as a text file, and `Ctrl+O` or `⌘O` imports one.
+| Key                                | Action                                              |
+| ---------------------------------- | --------------------------------------------------- |
+| `Ctrl+S` or `⌘S`                   | Export the note: a text file, or a PNG for a sketch |
+| `Ctrl+O` or `⌘O`                   | Import a text file as a new note                    |
+| `Ctrl+Z` or `⌘Z`                   | Undo, in a sketch                                   |
+| `Ctrl+Shift+Z`, `⌘⇧Z`, or `Ctrl+Y` | Redo, in a sketch                                   |
 
 ## License
 

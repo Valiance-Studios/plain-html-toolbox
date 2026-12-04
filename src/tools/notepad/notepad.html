@@ -1,11 +1,69 @@
 <div class="notepad">
   <div class="notepad__actions">
-    <button class="notepad__button" type="button" data-action="import" title="Import a text file (Ctrl+O or ⌘O)">
-      Import
+    <button
+      id="notepad-notes-button"
+      class="notepad__button notepad__button--menu"
+      type="button"
+      commandfor="notepad-notes"
+      command="toggle-popover"
+    >
+      Notes
     </button>
-    <button class="notepad__button" type="button" data-action="export" title="Export as a text file (Ctrl+S or ⌘S)">
+    <div id="notepad-notes" class="notepad__popover" popover>
+      <div class="notepad__popover-group">
+        <button class="notepad__popover-item" type="button" data-action="new-text">New text note</button>
+        <button class="notepad__popover-item" type="button" data-action="new-sketch">New sketch</button>
+        <button class="notepad__popover-item" type="button" data-action="import" title="Ctrl+O or ⌘O">
+          Import text file…
+        </button>
+      </div>
+      <hr class="notepad__popover-separator" />
+      <h2 id="notepad-notes-title" class="notepad__popover-title">Notes</h2>
+      <ul class="notepad__note-list" aria-labelledby="notepad-notes-title"></ul>
+      <hr class="notepad__popover-separator" />
+      <button class="notepad__popover-item notepad__popover-item--danger" type="button" data-action="delete">
+        Delete this note…
+      </button>
+    </div>
+
+    <fieldset class="notepad__modes">
+      <legend class="notepad__visually-hidden">Note type</legend>
+      <label class="notepad__mode">
+        <input class="notepad__mode-input" type="radio" name="notepad-mode" value="text" checked />
+        <span>Text</span>
+      </label>
+      <label class="notepad__mode">
+        <input class="notepad__mode-input" type="radio" name="notepad-mode" value="sketch" />
+        <span>Sketch</span>
+      </label>
+    </fieldset>
+
+    <button
+      class="notepad__button notepad__export-text"
+      type="button"
+      data-action="export-text"
+      title="Export as a text file (Ctrl+S or ⌘S)"
+    >
       Export
     </button>
+    <button
+      id="notepad-export-button"
+      class="notepad__button notepad__button--menu notepad__export-sketch"
+      type="button"
+      commandfor="notepad-export"
+      command="toggle-popover"
+      title="Export the sketch (Ctrl+S or ⌘S)"
+      hidden
+    >
+      Export
+    </button>
+    <div id="notepad-export" class="notepad__popover" popover>
+      <div class="notepad__popover-group">
+        <button class="notepad__popover-item" type="button" data-action="export-png">PNG image</button>
+        <button class="notepad__popover-item" type="button" data-action="export-svg">SVG drawing</button>
+      </div>
+    </div>
+
     <p id="notepad-status" class="notepad__status" role="status">Saved on this device</p>
   </div>
 
@@ -18,17 +76,81 @@
     readonly
   ></textarea>
 
-  <dialog class="notepad__dialog" closedby="any" aria-labelledby="notepad-dialog-title">
-    <form method="dialog">
-      <h2 id="notepad-dialog-title" class="notepad__dialog-title">Replace the note?</h2>
-      <p class="notepad__dialog-text">
-        Importing <strong class="notepad__file-name"></strong> replaces what's in the notepad. Export first to keep a
-        copy.
-      </p>
-      <div class="notepad__dialog-actions">
-        <button class="notepad__button" value="cancel" autofocus>Cancel</button>
-        <button class="notepad__button notepad__button--primary" value="replace">Replace</button>
+  <div class="notepad__sketch" hidden>
+    <div class="notepad__sketch-tools">
+      <fieldset class="notepad__choices">
+        <legend class="notepad__visually-hidden">Tool</legend>
+        <label class="notepad__choice">
+          <input class="notepad__choice-input" type="radio" name="notepad-tool" value="pen" checked />
+          <span>Pen</span>
+        </label>
+        <label class="notepad__choice">
+          <input class="notepad__choice-input" type="radio" name="notepad-tool" value="eraser" />
+          <span>Eraser</span>
+        </label>
+      </fieldset>
+
+      <fieldset class="notepad__choices">
+        <legend class="notepad__visually-hidden">Colour</legend>
+        <label class="notepad__swatch" data-color="ink" title="Ink">
+          <input class="notepad__swatch-input" type="radio" name="notepad-color" value="ink" aria-label="Ink" checked />
+        </label>
+        <label class="notepad__swatch" data-color="red" title="Red">
+          <input class="notepad__swatch-input" type="radio" name="notepad-color" value="red" aria-label="Red" />
+        </label>
+        <label class="notepad__swatch" data-color="blue" title="Blue">
+          <input class="notepad__swatch-input" type="radio" name="notepad-color" value="blue" aria-label="Blue" />
+        </label>
+        <label class="notepad__swatch" data-color="green" title="Green">
+          <input class="notepad__swatch-input" type="radio" name="notepad-color" value="green" aria-label="Green" />
+        </label>
+      </fieldset>
+
+      <div class="notepad__history">
+        <button class="notepad__button" type="button" data-action="undo" title="Undo (Ctrl+Z or ⌘Z)" disabled>
+          Undo
+        </button>
+        <button class="notepad__button" type="button" data-action="redo" title="Redo (Ctrl+Shift+Z or ⌘⇧Z)" disabled>
+          Redo
+        </button>
+        <button class="notepad__button" type="button" data-action="clear" title="Clear the sketch">Clear</button>
       </div>
+    </div>
+
+    <div class="notepad__sketch-surface">
+      <canvas class="notepad__canvas" aria-hidden="true"></canvas>
+      <canvas
+        class="notepad__canvas notepad__canvas--live"
+        role="img"
+        aria-label="Sketch. Draw with a pen, a finger, or a mouse."
+        aria-describedby="notepad-status"
+      ></canvas>
+    </div>
+  </div>
+
+  <dialog
+    class="notepad__dialog"
+    closedby="any"
+    aria-labelledby="notepad-dialog-title"
+    aria-describedby="notepad-dialog-text"
+  >
+    <form method="dialog">
+      <h2 id="notepad-dialog-title" class="notepad__dialog-title"></h2>
+      <p id="notepad-dialog-text" class="notepad__dialog-text"></p>
+      <div class="notepad__dialog-actions"></div>
     </form>
   </dialog>
+
+  <template class="notepad__note-template">
+    <li>
+      <button class="notepad__note" type="button">
+        <svg class="notepad__note-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path data-mode="text" d="M5 6.5h14M5 11h14M5 15.5h9" />
+          <path data-mode="sketch" d="M4 17.5c3-6 5.5-9 7-9s.5 5.5 2.5 5.5S17 9 20 6.5M4.5 20.5h15" />
+        </svg>
+        <span class="notepad__note-title"></span>
+        <time class="notepad__note-time"></time>
+      </button>
+    </li>
+  </template>
 </div>

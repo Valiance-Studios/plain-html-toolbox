@@ -65,5 +65,10 @@ export function createIndexedDBBackend(factory: () => IDBFactory = () => window.
       // The transaction completing, not the request succeeding, means the write is stored.
       await completion(store.transaction);
     },
+    async delete(scope, key) {
+      const store = await records('readwrite');
+      store.delete([scope, key]);
+      await completion(store.transaction);
+    },
   };
 }

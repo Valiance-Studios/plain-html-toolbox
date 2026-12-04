@@ -1,29 +1,55 @@
 import type {FileAccess, FileType} from '@shell/files';
 import type {ToolStore} from '@shell/toolStore';
 import type {ToolContext} from '@tools/types';
+import type {Note, NoteMode} from './notes';
+import type {SketchTool} from './sketch/sketchPad';
+import type {InkColor} from './sketch/strokes';
+
+import {createMemoryBackend} from '@shell/memoryBackend';
+import {createToolStore} from '@shell/toolStore';
+import {ConfirmDialog} from './confirmDialog';
+import {renderNoteList} from './noteList';
+import {isEmptyNote, NoteLibrary, noteTitle} from './notes';
+import {createCanvasRenderer, strokesToPng} from './sketch/renderer';
+import {SketchPad} from './sketch/sketchPad';
+import {INK_COLORS, strokesToSvg} from './sketch/strokes';
 
 export type NotepadFont = 'sans' | 'mono';
 
 const STORE_KEYS = {
-  text: 'text',
   font: 'font',
 } as const;
 
 const TEXT_FILES: readonly FileType[] = [{description: 'Text files', accept: {'text/plain': ['.txt', '.text', '.md']}}];
 
-const EXPORT_NAME = 'notes.txt';
+type ExportFormat = 'text' | 'png' | 'svg';
+
+const EXPORT_FORMATS: Record<ExportFormat, {extension: string; types: readonly FileType[]}> = {
+  text: {extension: 'txt', types: TEXT_FILES},
+  png: {extension: 'png', types: [{description: 'PNG images', accept: {'image/png': ['.png']}}]},
+  svg: {extension: 'svg', types: [{description: 'SVG drawings', accept: {'image/svg+xml': ['.svg']}}]},
+};
+
+const MODES: Record<NoteMode, {name: string; newLabel: string; content: string}> = {
+  text: {name: 'a text note', newLabel: 'New text note', content: 'text'},
+  sketch: {name: 'a sketch', newLabel: 'New sketch', content: 'drawing'},
+};
 
 /**
- * How long typing has to pause before the note saves. Switching tools, hiding the page, and leaving it save at once.
+ * How long typing or drawing has to pause before the note saves. Switching notes or tools, hiding the page, and
+ * leaving it save at once.
  */
 export const SAVE_DELAY_MS = 400;
 
-const MESSAGES = {
+export const MESSAGES = {
   saved: 'Saved on this device',
   notKept: "Can't save on this device. Export to keep a copy.",
   saveFailed: "Couldn't save on this device. Export to keep a copy.",
   importFailed: "Couldn't import that file.",
   exportFailed: "Couldn't export the note.",
+  emptySketch: 'Nothing to export: the sketch is empty.',
+  openFailed: "Couldn't open that note.",
+  deleteFailed: "Couldn't delete the note.",
 } as const;
 
 function requireElement<T extends Element>(root: ParentNode, selector: string): T {
@@ -39,40 +65,116 @@ function isFont(value: unknown): value is NotepadFont {
   return value === 'sans' || value === 'mono';
 }
 
+function isMode(value: string): value is NoteMode {
+  return value === 'text' || value === 'sketch';
+}
+
+function isTool(value: string): value is SketchTool {
+  return value === 'pen' || value === 'eraser';
+}
+
+function isInkColor(value: string): value is InkColor {
+  return INK_COLORS.includes(value as InkColor);
+}
+
 /**
- * A single note that saves as you type, plus importing and exporting it as a text file.
+ * A note's title as a file name, without the characters file systems reject.
+ */
+function fileName(title: string, extension: string): string {
+  // eslint-disable-next-line no-control-regex
+  const name = title.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '').trim();
+  return `${name || 'Note'}.${extension}`;
+}
+
+/**
+ * The notepad: text notes and sketches that save as they change, a list for moving between them, and importing and
+ * exporting files.
  *
- * It saves after a pause in typing, and at once when the tool is destroyed or the page is hidden, so switching
- * tools or closing the tab never loses more than nothing. `destroy()` can't wait for the write, but IndexedDB
- * finishes a write once it has started.
+ * It saves after a pause in typing or drawing, and at once when switching notes, when the tool is destroyed, or when
+ * the page is hidden, so switching tools or closing the tab loses nothing. `destroy()` can't wait for the write, but
+ * IndexedDB finishes a write once it has started.
  */
 export class NotepadUI {
   /**
-   * Resolves once the saved note and font have loaded and the note can be edited.
+   * Resolves once the notes and font have loaded and the open note can be edited.
    */
   readonly ready: Promise<void>;
 
   private root: HTMLElement;
   private store: ToolStore;
   private files: FileAccess;
-  private text: HTMLTextAreaElement;
-  private status: HTMLElement;
-  private dialog: HTMLDialogElement;
+  private library: NoteLibrary | null = null;
+  private sketch: SketchPad | null = null;
+  private dialog: ConfirmDialog;
+  private elements: {
+    text: HTMLTextAreaElement;
+    status: HTMLElement;
+    notesPopover: HTMLElement;
+    noteList: HTMLElement;
+    noteTemplate: HTMLTemplateElement;
+    exportPopover: HTMLElement;
+    exportText: HTMLButtonElement;
+    exportSketch: HTMLButtonElement;
+    modeInputs: readonly HTMLInputElement[];
+    sketchArea: HTMLElement;
+    surface: HTMLElement;
+    canvas: HTMLCanvasElement;
+    liveCanvas: HTMLCanvasElement;
+    swatches: readonly HTMLElement[];
+    undo: HTMLButtonElement;
+    redo: HTMLButtonElement;
+    clear: HTMLButtonElement;
+  };
+
   private font: NotepadFont = 'sans';
   private controller = new AbortController();
+  private themeObserver: MutationObserver | null = null;
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
-  private canSave = false;
-  private hasUnsavedText = false;
+  private hasUnsavedChanges = false;
+
+  /**
+   * What each `data-action` button, and each shortcut, does.
+   */
+  private actions: Record<string, () => void> = {
+    'new-text': () => this.createNote('text'),
+    'new-sketch': () => this.createNote('sketch'),
+    import: () => void this.importFile(),
+    delete: () => void this.deleteNote(),
+    'export-text': () => void this.exportNote('text'),
+    'export-png': () => void this.exportNote('png'),
+    'export-svg': () => void this.exportNote('svg'),
+    undo: () => this.sketch?.undo(),
+    redo: () => this.sketch?.redo(),
+    clear: () => this.sketch?.clear(),
+  };
 
   constructor(root: HTMLElement, {store, files}: ToolContext) {
     this.root = root;
     this.store = store;
     this.files = files;
-    this.text = requireElement(root, '.notepad__text');
-    this.status = requireElement(root, '.notepad__status');
-    this.dialog = requireElement(root, '.notepad__dialog');
+    this.elements = {
+      text: requireElement(root, '.notepad__text'),
+      status: requireElement(root, '.notepad__status'),
+      notesPopover: requireElement(root, '#notepad-notes'),
+      noteList: requireElement(root, '.notepad__note-list'),
+      noteTemplate: requireElement(root, '.notepad__note-template'),
+      exportPopover: requireElement(root, '#notepad-export'),
+      exportText: requireElement(root, '.notepad__export-text'),
+      exportSketch: requireElement(root, '.notepad__export-sketch'),
+      modeInputs: [...root.querySelectorAll<HTMLInputElement>('.notepad__mode-input')],
+      sketchArea: requireElement(root, '.notepad__sketch'),
+      surface: requireElement(root, '.notepad__sketch-surface'),
+      canvas: requireElement(root, '.notepad__canvas:not(.notepad__canvas--live)'),
+      liveCanvas: requireElement(root, '.notepad__canvas--live'),
+      swatches: [...root.querySelectorAll<HTMLElement>('.notepad__swatch')],
+      undo: requireElement(root, '[data-action="undo"]'),
+      redo: requireElement(root, '[data-action="redo"]'),
+      clear: requireElement(root, '[data-action="clear"]'),
+    };
+    this.dialog = new ConfirmDialog(requireElement(root, '.notepad__dialog'), this.controller.signal);
 
     this.listen();
+    this.watchTheme();
     this.ready = this.load();
   }
 
@@ -88,77 +190,80 @@ export class NotepadUI {
     });
   }
 
-  /**
-   * Prompts for a text file and puts it in the notepad, after confirming if that would replace a note.
-   */
-  async importFile(): Promise<void> {
-    let file: File | null;
-    let contents: string;
-
-    try {
-      file = await this.files.open(TEXT_FILES);
-      if (!file) return;
-      contents = await file.text();
-    } catch {
-      this.showStatus(MESSAGES.importFailed);
-      return;
-    }
-
-    if (this.text.value.trim() !== '' && !(await this.confirmReplace(file.name))) return;
-
-    this.text.value = contents;
-    this.text.setSelectionRange(0, 0);
-    this.text.focus();
-    this.showStatus(`Imported ${file.name}`);
-    this.markChanged();
-    this.save();
-  }
-
-  async exportFile(): Promise<void> {
-    try {
-      const saved = await this.files.save(new Blob([this.text.value], {type: 'text/plain'}), EXPORT_NAME, TEXT_FILES);
-      if (saved) this.showStatus(`Exported ${EXPORT_NAME}`);
-    } catch {
-      this.showStatus(MESSAGES.exportFailed);
-    }
-  }
-
   destroy(): void {
     this.save();
     this.controller.abort();
-    if (this.dialog.open) this.dialog.close();
+    this.themeObserver?.disconnect();
+    this.sketch?.destroy();
+    this.dialog.close();
   }
 
   private async load(): Promise<void> {
+    let font: unknown;
     try {
-      const [text, font] = await Promise.all([this.store.get(STORE_KEYS.text), this.store.get(STORE_KEYS.font)]);
-      if (typeof text === 'string') this.text.value = text;
-      if (isFont(font)) this.setFont(font);
-      this.canSave = true;
+      [this.library, font] = await Promise.all([NoteLibrary.load(this.store), this.store.get(STORE_KEYS.font)]);
     } catch {
-      // Saving now could overwrite a note that's stored but couldn't be read, so it's left alone.
+      // Saving now could overwrite notes that are stored but couldn't be read, so this visit's notes stay in memory.
+      this.library = await NoteLibrary.load(createToolStore(createMemoryBackend(), 'notepad'));
       this.showStatus(MESSAGES.notKept);
     }
 
     if (this.controller.signal.aborted) return;
 
-    this.text.readOnly = false;
-    this.text.placeholder = 'Start typing…';
+    if (isFont(font)) this.setFont(font);
+    this.showNote();
+    this.elements.text.readOnly = false;
+    this.elements.text.placeholder = 'Start typing…';
   }
 
   private listen(): void {
     const {signal} = this.controller;
     const doc = this.root.ownerDocument;
     const win = doc.defaultView ?? window;
+    const {text, notesPopover} = this.elements;
 
-    this.text.addEventListener('input', () => this.markChanged(), {signal});
+    text.addEventListener('input', () => this.markChanged(), {signal});
 
     this.root.addEventListener(
       'click',
       (event) => {
-        const action = (event.target as Element).closest<HTMLElement>('[data-action]')?.dataset.action;
-        if (action === 'import') void this.importFile();
-        if (action === 'export') void this.exportFile();
+        const target = event.target as Element;
+        const noteId = target.closest<HTMLElement>('[data-note-id]')?.dataset.noteId;
+        if (noteId) {
+          void this.selectNote(noteId);
+          return;
+        }
+
+        const action = target.closest<HTMLElement>('[data-action]')?.dataset.action;
+        if (action) this.actions[action]?.();
+      },
+      {signal},
+    );
+
+    this.root.addEventListener(
+      'change',
+      (event) => {
+        const input = event.target as HTMLInputElement;
+        if (input.name === 'notepad-mode' && isMode(input.value)) void this.changeMode(input.value);
+        if (input.name === 'notepad-tool' && isTool(input.value)) this.sketch?.setTool(input.value);
+        if (input.name === 'notepad-color' && isInkColor(input.value)) this.sketch?.setColor(input.value);
+      },
+      {signal},
+    );
+
+    // The list is built as it opens, so it shows the latest titles and times.
+    notesPopover.addEventListener(
+      'beforetoggle',
+      (event) => {
+        if (event.newState !== 'open') return;
+        if (!this.library) {
+          event.preventDefault();
+          return;
+        }
+
+        this.save();
+        const {noteList, noteTemplate} = this.elements;
+        renderNoteList(noteList, noteTemplate, this.library.summaries(), this.library.current().id, new Date());
       },
       {signal},
     );
@@ -177,59 +282,317 @@ export class NotepadUI {
   }
 
   /**
-   * Ctrl+S or ⌘S exports and Ctrl+O or ⌘O imports, instead of saving or opening the page itself.
+   * Sketches are drawn in colours resolved for the theme, so they're redrawn when it changes: through the system
+   * setting, or through the toolbox's own, which sets `<meta name="color-scheme">`.
    */
-  private handleShortcut(event: KeyboardEvent): void {
-    if (event.defaultPrevented || event.altKey || event.shiftKey || this.dialog.open) return;
-    if (!(event.ctrlKey || event.metaKey)) return;
+  private watchTheme(): void {
+    const doc = this.root.ownerDocument;
+    const win = doc.defaultView ?? window;
+    const refresh = (): void => this.sketch?.refreshColors();
 
-    const key = event.key.toLowerCase();
-    if (key === 's') {
-      event.preventDefault();
-      void this.exportFile();
-    } else if (key === 'o') {
-      event.preventDefault();
-      void this.importFile();
+    if (typeof win.matchMedia === 'function') {
+      win.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', refresh, {
+        signal: this.controller.signal,
+      });
+    }
+
+    const meta = doc.querySelector('meta[name="color-scheme"]');
+    if (meta) {
+      this.themeObserver = new win.MutationObserver(refresh);
+      this.themeObserver.observe(meta, {attributes: true, attributeFilter: ['content']});
     }
   }
 
-  private confirmReplace(fileName: string): Promise<boolean> {
-    requireElement(this.dialog, '.notepad__file-name').textContent = fileName;
-    this.dialog.returnValue = '';
-    this.dialog.showModal();
+  /**
+   * Ctrl or ⌘ with S exports and O imports, instead of saving or opening the page. In sketches, Z undoes, and
+   * Shift+Z or Ctrl+Y redoes.
+   */
+  private handleShortcut(event: KeyboardEvent): void {
+    if (event.defaultPrevented || event.altKey || this.dialog.isOpen() || !this.library) return;
+    if (!(event.ctrlKey || event.metaKey)) return;
 
-    return new Promise((resolve) => {
-      this.dialog.addEventListener('close', () => resolve(this.dialog.returnValue === 'replace'), {once: true});
+    const action = this.shortcutAction(event.key.toLowerCase(), event.shiftKey, event.ctrlKey);
+    if (!action) return;
+
+    event.preventDefault();
+    this.actions[action]?.();
+  }
+
+  private shortcutAction(key: string, shift: boolean, ctrl: boolean): string | undefined {
+    const isSketch = this.library?.current().mode === 'sketch';
+
+    if (key === 's' && !shift) return isSketch ? 'export-png' : 'export-text';
+    if (key === 'o' && !shift) return 'import';
+    if (!isSketch) return undefined;
+    if (key === 'z') return shift ? 'redo' : 'undo';
+    if (key === 'y' && ctrl && !shift) return 'redo';
+    return undefined;
+  }
+
+  /**
+   * Shows the open note: the text box for text, or the sketch pad for a sketch.
+   */
+  private showNote(): void {
+    const note = this.library?.current();
+    if (!note) return;
+
+    clearTimeout(this.saveTimer);
+    this.hasUnsavedChanges = false;
+
+    const {text, sketchArea, exportText, exportSketch} = this.elements;
+    const isText = note.mode === 'text';
+    text.hidden = !isText;
+    sketchArea.hidden = isText;
+    exportText.hidden = !isText;
+    exportSketch.hidden = isText;
+    this.showMode(note.mode);
+
+    if (note.mode === 'text') text.value = note.text;
+    else this.sketchPad().load(note.strokes);
+    this.updateSketchButtons();
+  }
+
+  private showMode(mode: NoteMode): void {
+    for (const input of this.elements.modeInputs) input.checked = input.value === mode;
+  }
+
+  private focusNote(): void {
+    if (this.library?.current().mode === 'text') this.elements.text.focus();
+  }
+
+  /**
+   * The sketch pad, created the first time a sketch is shown, so text notes never need a canvas.
+   */
+  private sketchPad(): SketchPad {
+    if (this.sketch) return this.sketch;
+
+    const {surface, canvas, liveCanvas, swatches} = this.elements;
+    const sketch = new SketchPad(
+      {surface, input: liveCanvas, swatches},
+      createCanvasRenderer(canvas, liveCanvas),
+      [],
+      () => {
+        this.markChanged();
+        this.updateSketchButtons();
+      },
+    );
+
+    const checked = (name: string): string | undefined =>
+      this.root.querySelector<HTMLInputElement>(`input[name="${name}"]:checked`)?.value;
+    const tool = checked('notepad-tool');
+    const color = checked('notepad-color');
+    if (tool && isTool(tool)) sketch.setTool(tool);
+    if (color && isInkColor(color)) sketch.setColor(color);
+
+    this.sketch = sketch;
+    return sketch;
+  }
+
+  private updateSketchButtons(): void {
+    const {undo, redo, clear} = this.elements;
+    undo.disabled = !this.sketch?.canUndo();
+    redo.disabled = !this.sketch?.canRedo();
+    clear.disabled = !this.sketch || this.sketch.getStrokes().length === 0;
+  }
+
+  private async selectNote(id: string): Promise<void> {
+    const library = this.library;
+    if (!library) return;
+
+    this.elements.notesPopover.hidePopover();
+    this.save();
+    try {
+      await library.select(id);
+    } catch {
+      this.showStatus(MESSAGES.openFailed);
+      return;
+    }
+
+    if (this.controller.signal.aborted) return;
+    this.showNote();
+    this.focusNote();
+  }
+
+  private createNote(mode: NoteMode, text = ''): void {
+    const library = this.library;
+    if (!library) return;
+
+    this.elements.notesPopover.hidePopover();
+    this.save();
+    this.track(library.create(mode, text));
+    this.showNote();
+    this.focusNote();
+  }
+
+  /**
+   * Switching an empty note's type just switches it. Otherwise it would lose the note's content, so it asks first,
+   * and offers to start a new note of that type instead.
+   */
+  private async changeMode(mode: NoteMode): Promise<void> {
+    const library = this.library;
+    if (!library || mode === library.current().mode) return;
+
+    this.save();
+    const note = library.current();
+    if (!isEmptyNote(note)) {
+      const choice = await this.dialog.ask({
+        title: `Switch to ${MODES[mode].name}?`,
+        text: `This note's ${MODES[note.mode].content} will be lost. To keep it, start ${MODES[mode].name} instead.`,
+        actions: [
+          {value: 'cancel', label: 'Cancel'},
+          {value: 'switch', label: 'Switch and discard', tone: 'danger'},
+          {value: 'new', label: MODES[mode].newLabel, tone: 'primary'},
+        ],
+      });
+
+      if (this.controller.signal.aborted) return;
+      if (choice === 'new') {
+        this.createNote(mode);
+        return;
+      }
+      if (choice !== 'switch') {
+        this.showMode(note.mode);
+        return;
+      }
+    }
+
+    this.track(library.convert(mode));
+    this.showNote();
+    this.focusNote();
+  }
+
+  private async deleteNote(): Promise<void> {
+    const library = this.library;
+    if (!library) return;
+
+    this.elements.notesPopover.hidePopover();
+    this.save();
+    const title = noteTitle(library.current());
+    const choice = await this.dialog.ask({
+      title: 'Delete this note?',
+      text: `“${title}” will be deleted from this device. This can't be undone.`,
+      actions: [
+        {value: 'cancel', label: 'Cancel'},
+        {value: 'delete', label: 'Delete', tone: 'danger'},
+      ],
     });
+    if (choice !== 'delete' || this.controller.signal.aborted) return;
+
+    let message = `Deleted ${title}`;
+    try {
+      await library.deleteCurrent();
+    } catch {
+      message = MESSAGES.deleteFailed;
+    }
+
+    if (this.controller.signal.aborted) return;
+    this.showNote();
+    this.showStatus(message);
+  }
+
+  /**
+   * Prompts for a text file and opens it as a new note.
+   */
+  private async importFile(): Promise<void> {
+    this.elements.notesPopover.hidePopover();
+
+    let file: File | null;
+    let contents: string;
+    try {
+      file = await this.files.open(TEXT_FILES);
+      if (!file) return;
+      contents = await file.text();
+    } catch {
+      this.showStatus(MESSAGES.importFailed);
+      return;
+    }
+
+    if (this.controller.signal.aborted) return;
+    this.createNote('text', contents);
+    this.elements.text.setSelectionRange(0, 0);
+    this.showStatus(`Imported ${file.name}`);
+  }
+
+  private async exportNote(format: ExportFormat): Promise<void> {
+    const library = this.library;
+    if (!library) return;
+
+    this.elements.exportPopover.hidePopover();
+    this.save();
+    const note = library.current();
+    const {extension, types} = EXPORT_FORMATS[format];
+    const name = fileName(noteTitle(note), extension);
+
+    try {
+      const contents = await this.exportContents(note, format);
+      if (!contents) {
+        this.showStatus(MESSAGES.emptySketch);
+        return;
+      }
+      if (await this.files.save(contents, name, types)) this.showStatus(`Exported ${name}`);
+    } catch {
+      this.showStatus(MESSAGES.exportFailed);
+    }
+  }
+
+  /**
+   * The file to export, or `null` for an empty sketch. Sketches export in the colours they're shown in, on the
+   * sketch's background.
+   */
+  private async exportContents(note: Note, format: ExportFormat): Promise<Blob | null> {
+    if (note.mode === 'text') return new Blob([note.text], {type: 'text/plain'});
+    if (note.strokes.length === 0) return null;
+
+    const doc = this.root.ownerDocument;
+    const background = getComputedStyle(this.elements.surface).backgroundColor;
+    const palette = this.sketchPad().getPalette();
+
+    if (format === 'svg') {
+      return new Blob([strokesToSvg(note.strokes, palette, background)], {type: 'image/svg+xml'});
+    }
+    return strokesToPng(doc, note.strokes, palette, background, doc.defaultView?.devicePixelRatio || 1);
   }
 
   private markChanged(): void {
-    this.hasUnsavedText = true;
+    this.hasUnsavedChanges = true;
     clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => this.save(), SAVE_DELAY_MS);
   }
 
   /**
-   * Starts writing the note if it has changed. Doesn't wait, so it can run while the tool or page goes away.
+   * Starts writing the open note if it has changed. Doesn't wait, so it can run while the tool or page goes away.
+   * The notes list sees the change at once.
    */
   private save(): void {
     clearTimeout(this.saveTimer);
-    if (!this.canSave || !this.hasUnsavedText) return;
+    const library = this.library;
+    if (!library || !this.hasUnsavedChanges) return;
 
-    this.hasUnsavedText = false;
-    this.store.set(STORE_KEYS.text, this.text.value).then(
+    this.hasUnsavedChanges = false;
+    const content =
+      library.current().mode === 'text' ? {text: this.elements.text.value} : {strokes: this.sketch?.getStrokes() ?? []};
+    this.track(library.update(content), () => {
+      // Tried again on the next save.
+      this.hasUnsavedChanges = true;
+    });
+  }
+
+  /**
+   * Reports a write's failure in the status line, and its success once an earlier one has failed.
+   */
+  private track(write: Promise<void>, onFailure?: () => void): void {
+    write.then(
       () => {
-        if (this.status.textContent === MESSAGES.saveFailed) this.showStatus(MESSAGES.saved);
+        if (this.elements.status.textContent === MESSAGES.saveFailed) this.showStatus(MESSAGES.saved);
       },
       () => {
-        // Tried again on the next change.
-        this.hasUnsavedText = true;
+        onFailure?.();
         this.showStatus(MESSAGES.saveFailed);
       },
     );
   }
 
   private showStatus(message: string): void {
-    this.status.textContent = message;
+    this.elements.status.textContent = message;
   }
 }

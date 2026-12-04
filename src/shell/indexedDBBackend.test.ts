@@ -41,6 +41,16 @@ describe('createIndexedDBBackend', () => {
     expect(await backend.get('notepad', 'text')).toBe('Second');
   });
 
+  it('should delete a record, and ignore one that was never written', async () => {
+    const backend = createIndexedDBBackend(() => factory);
+    await backend.set('notepad', 'text', 'Gone soon');
+
+    await backend.delete('notepad', 'text');
+    await backend.delete('notepad', 'missing');
+
+    expect(await backend.get('notepad', 'text')).toBeUndefined();
+  });
+
   it('should store structured values, not just strings', async () => {
     const backend = createIndexedDBBackend(() => factory);
     const value = {strokes: [{x: 1, y: 2}], updated: new Date(0)};

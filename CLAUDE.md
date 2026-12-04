@@ -78,7 +78,7 @@ Add the method to `Calculator`, an entry to `CalculatorUI.actions`, and a key or
 
 - Tests sit next to the code they test, as `*.test.ts`. They import from `vite-plus/test`, not globals.
 - UI tests mount the real markup: `calculatorUI.test.ts` mounts `calculator.html`, and `toolboxPanel.test.ts` loads `index.html`. Each `afterEach` calls the tool's `destroy()`, or instances from earlier tests would handle later key presses.
-- jsdom has no `matchMedia`, so tests that create a `ColorSchemeController` stub it. It has no IndexedDB, file pickers, `URL.createObjectURL`, or modal `<dialog>` methods either, so tool tests use `@shell/testDoubles` and stub the rest. `indexedDBBackend.test.ts` runs the real backend against `fake-indexeddb`, with a new `IDBFactory` per test.
+- jsdom has no `matchMedia`, so tests that create a `ColorSchemeController` stub it. It has no IndexedDB, file pickers, `URL.createObjectURL`, modal `<dialog>` methods, popovers, 2D canvas, or `ResizeObserver` either, so tool tests use `@shell/testDoubles` and stub the rest. `notepad.test.ts` stubs `getContext()` with a context that draws nothing, and `sketchPad.test.ts` uses a fake `SketchRenderer`. `indexedDBBackend.test.ts` runs the real backend against `fake-indexeddb`, with a new `IDBFactory` per test.
 - jsdom doesn't evaluate media or container queries or calculate layout, so the tests can't catch layout bugs. After changing markup or CSS, run the app in a real browser and press real keys.
   - Playwright isn't a project dependency. Install `playwright-core` in a temporary directory outside the repo and launch it with `channel: 'chrome'`.
   - Check each tool in both themes at 320×568, 393×852, 400×400, 320×300, 852×393, 568×320, 600×581, 768×1024, 820×1180, 1180×820, and 1280×800. For the calculator, check both views, plus both sides of each breakpoint: 540/541px wide, and 629/630px tall, where the stage is 580/581px.
@@ -99,5 +99,5 @@ These are existing behaviours, left alone so far. Don't fix them as a side effec
 - The calculator sets no `font-family`, so its display uses the browser's default serif font while its keys use the system font. The shell's bar and panel use the system UI font.
 - The expression line repeats the primary display while the first number is typed, and stays empty while a new number is typed after a result.
 - `lib/error.ts` and the `@lib/*` path alias aren't used yet.
-- Two tabs editing the notepad at once each save their own text, and the last save wins.
+- Two tabs editing the same note at once each save their own version, and the last save wins.
 - At the smallest phone sizes (320×568 in the scientific view, and landscape phones about 350px tall or less), the bar leaves too little height for the calculator's minimum key sizes, so its keys scroll under the sticky display.
