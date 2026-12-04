@@ -53,6 +53,8 @@ Use the path aliases `@shell/*` and `@tools/*` to reach across areas, and relati
 
 ### Adding a tool
 
+Check [docs/ROADMAP.md](docs/ROADMAP.md) for planned tools and the shell work they need, and update it as tools ship.
+
 1. Create `src/tools/<id>/` with `index.ts` exporting `mount(host): MountedTool`, its markup in `<id>.html` (imported with `?raw`), its stylesheet in `<id>.css` (imported by `index.ts`), and a 24 × 24 `icon.svg` that uses `currentColor`.
 2. Remove every listener in `destroy()`, including those on `window` and `document`. An `AbortController` shared by all of them makes this one call.
 3. Return any settings the panel should show as `options`.
