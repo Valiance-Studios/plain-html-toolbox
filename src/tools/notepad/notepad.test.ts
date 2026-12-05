@@ -343,6 +343,18 @@ describe('Notepad', () => {
       await vi.waitFor(() => expect(storedNote()).toMatchObject({mode: 'sketch'}));
     });
 
+    it('should stop text selection while sketching, and allow it again for text', async () => {
+      await mountNotepad();
+      const notepad = query('.notepad');
+      expect(notepad.classList.contains('notepad--sketch')).toBe(false);
+
+      chooseMode('sketch');
+      expect(notepad.classList.contains('notepad--sketch')).toBe(true);
+
+      chooseMode('text');
+      expect(notepad.classList.contains('notepad--sketch')).toBe(false);
+    });
+
     it('should ask before discarding text, and keep it if cancelled', async () => {
       await mountNotepad();
       type('Keep me');

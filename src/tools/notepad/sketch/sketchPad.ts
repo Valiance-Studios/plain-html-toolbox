@@ -35,8 +35,11 @@ const MIN_POINT_DISTANCE = 0.75;
  *
  * - Every sample between frames counts (`getCoalescedEvents()`), and the line is drawn slightly ahead of the pen
  *   (`getPredictedEvents()`) where the browser predicts, so it keeps up with fast strokes.
- * - Once a pen has drawn, touches are ignored, so a hand resting on the screen doesn't draw.
+ * - Once a pen has drawn, touches are ignored, so a hand resting on the screen doesn't draw. A pen coming down while a
+ *   touch draws takes over from it, since the touch was most likely the hand holding the pen.
  * - One pointer draws at a time, so a second finger doesn't start a second stroke.
+ * - Touches on the canvas don't reach the browser's own gestures, which on iPadOS can cancel a stroke, or take a quick
+ *   second stroke as a double tap.
  * - Undo and redo keep snapshots of the stroke list. Strokes never change once drawn, so snapshots share them.
  */
 export class SketchPad {
@@ -51,7 +54,13 @@ export class SketchPad {
   private color: InkColor = 'ink';
   private palette: Palette;
   private penSeen = false;
-  private active: {pointerId: number; origin: DOMRect; points: number[]; predicted: number[]} | null = null;
+  private active: {
+    pointerId: number;
+    pointerType: string;
+    origin: DOMRect;
+    points: number[];
+    predicted: number[];
+  } | null = null;
   private frame = 0;
   private resizeObserver: ResizeObserver | null = null;
 
@@ -188,10 +197,15 @@ export class SketchPad {
     input.addEventListener('pointermove', (event) => this.move(event), {signal});
     input.addEventListener('pointerup', (event) => this.finish(event), {signal});
     input.addEventListener('pointercancel', (event) => this.finish(event), {signal});
+
+    // `touch-action: none` stops scrolling and zooming, but not every gesture iPadOS watches touches for.
+    const blockGestures = (event: Event): void => event.preventDefault();
+    input.addEventListener('touchstart', blockGestures, {signal, passive: false});
+    input.addEventListener('touchmove', blockGestures, {signal, passive: false});
   }
 
   private start(event: PointerEvent): void {
-    if (this.active || (event.pointerType === 'mouse' && event.button !== 0)) {
+    if (event.pointerType === 'mouse' && event.button !== 0) {
       return;
     }
     if (event.pointerType === 'pen') {
@@ -200,11 +214,18 @@ export class SketchPad {
     if (event.pointerType === 'touch' && this.penSeen) {
       return;
     }
+    if (this.active) {
+      if (event.pointerType !== 'pen' || this.active.pointerType !== 'touch') {
+        return;
+      }
+      this.discardStroke();
+    }
 
     event.preventDefault();
     this.elements.input.setPointerCapture?.(event.pointerId);
     this.active = {
       pointerId: event.pointerId,
+      pointerType: event.pointerType,
       origin: this.elements.input.getBoundingClientRect(),
       points: [],
       predicted: [],
@@ -254,6 +275,22 @@ export class SketchPad {
     }
     const stroke: Stroke = {color: this.color, points: active.points};
     this.commit([...this.strokes, stroke], stroke);
+  }
+
+  /**
+   * Drops the stroke in progress and undoes what it did, such as when a pen takes over from a palm.
+   */
+  private discardStroke(): void {
+    this.cancelStroke();
+    if (this.tool !== 'eraser') {
+      return;
+    }
+
+    const before = this.past.pop();
+    if (before && before !== this.strokes) {
+      this.strokes = before;
+      this.renderer.drawAll(this.strokes, this.palette);
+    }
   }
 
   /**
