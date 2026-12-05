@@ -355,6 +355,7 @@ export class NotepadUI {
     sketchArea.hidden = isText;
     exportText.hidden = !isText;
     exportSketch.hidden = isText;
+    this.root.classList.toggle('notepad--sketch', !isText);
     this.showMode(note.mode);
 
     if (note.mode === 'text') {

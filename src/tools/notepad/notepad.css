@@ -23,6 +23,14 @@
     color: var(--color-text);
   }
 
+  /* Drawing is all presses and drags, which iPadOS would otherwise read as selecting the text around the canvas, or as
+     holding to open the callout menu. Text notes keep both. */
+  .notepad--sketch {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
   .notepad--mono {
     --notepad-font: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
   }

@@ -66,6 +66,12 @@
     background-color: var(--color-bar);
     border-block-end: 1px solid var(--color-border);
     font-family: var(--font-ui);
+
+    /* The bar is chrome, like an app's title bar. Presses and drags in a tool, such as sketching on a touch screen,
+       mustn't select its title. */
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
   }
 
   .toolbox__title {

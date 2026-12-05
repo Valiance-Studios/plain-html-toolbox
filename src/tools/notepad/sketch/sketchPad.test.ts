@@ -181,6 +181,44 @@ describe('SketchPad', () => {
       expect(pad.getStrokes()).toHaveLength(1);
     });
 
+    it('should let a pen take over from a touch, dropping what the touch drew', () => {
+      pointer('pointerdown', 0, 0, {pointerType: 'touch', pointerId: 1});
+      pointer('pointermove', 10, 10, {pointerType: 'touch', pointerId: 1});
+      draw(
+        [
+          [40, 40],
+          [50, 50],
+        ],
+        {pointerType: 'pen', pointerId: 2, pressure: 0.5},
+      );
+      pointer('pointerup', 10, 10, {pointerType: 'touch', pointerId: 1});
+
+      expect(pad.getStrokes()).toHaveLength(1);
+      expect(pad.getStrokes()[0]?.points.slice(0, 2)).toEqual([40, 40]);
+    });
+
+    it('should undo what a touch erased when a pen takes over from it', () => {
+      const kept: Stroke = {color: 'ink', points: [10, 10, 3]};
+      pad.destroy();
+      pad = create([kept]);
+      pad.setTool('eraser');
+
+      pointer('pointerdown', 10, 10, {pointerType: 'touch', pointerId: 1});
+      pointer('pointerdown', 80, 80, {pointerType: 'pen', pointerId: 2});
+      pointer('pointerup', 80, 80, {pointerType: 'pen', pointerId: 2});
+
+      expect(pad.getStrokes()).toEqual([kept]);
+      expect(pad.canUndo()).toBe(false);
+    });
+
+    it("should keep touches on the canvas from the browser's own gestures", () => {
+      for (const type of ['touchstart', 'touchmove']) {
+        const event = new Event(type, {bubbles: true, cancelable: true});
+        input.dispatchEvent(event);
+        expect(event.defaultPrevented).toBe(true);
+      }
+    });
+
     it('should keep what was drawn when the browser cancels the pointer', () => {
       pointer('pointerdown', 0, 0);
       pointer('pointercancel', 0, 0);
