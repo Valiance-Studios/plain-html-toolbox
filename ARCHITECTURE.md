@@ -49,6 +49,7 @@ flowchart LR
 | `src/tools/registry.ts`         | Every tool, in panel order. The first is the default.                                                                                                                                                                                           |
 | `src/tools/calculator/`         | The calculator. See [The calculator](#the-calculator).                                                                                                                                                                                          |
 | `src/tools/notepad/`            | The notepad. See [The notepad](#the-notepad).                                                                                                                                                                                                   |
+| `src/tools/timer/`              | The timer and stopwatch. See [The timer](#the-timer).                                                                                                                                                                                           |
 | `lib/dom.ts`                    | `requireElement`, which finds an element in the app's own markup or throws, naming the selector.                                                                                                                                                |
 | `lib/guards.ts`                 | `isOneOf`, which checks that a value, such as a stored setting or a radio button's value, is one of a list.                                                                                                                                     |
 | `lib/error.ts`                  | `wrapError` helper, reachable through the `@lib/*` path alias. Nothing uses it yet.                                                                                                                                                             |
@@ -317,6 +318,46 @@ flowchart LR
 The Notes and Export buttons open `popover` menus through invoker commands (`command="toggle-popover"`). They're plain button groups, not ARIA menus, so Tab moves through them and Esc closes them. Where anchor positioning is supported, they sit under their button and flip to stay on screen. Elsewhere, they're sheets from the bottom edge. The notes list is built in `beforetoggle`, after saving the open note, so its titles and times are current.
 
 One `<dialog>` asks every question. Its first button, the safe choice, has focus when it opens, and closing it any other way counts as cancelling.
+
+## The timer
+
+The timer has two modes, **Timer**, a countdown, and **Stopwatch**. They're independent, so both can run at once, and the mode only chooses which one shows. The mode is a panel option and a switch in the tool.
+
+| File              | Responsibility                                                                                                         |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `timer.html`      | The mode switch, the countdown's dial, duration fields, and presets, the stopwatch's readout and laps, and the status. |
+| `index.ts`        | `mount()`: inserts the markup, creates a `TimerUI`, and offers the mode as an option.                                  |
+| `timerUIClass.ts` | `TimerUI`: presses and keys, rendering each frame while a clock runs, saving, the alarm, and the wake lock.            |
+| `clocks.ts`       | `Stopwatch` and `Countdown`, and checking saved state. No DOM.                                                         |
+| `format.ts`       | Durations as a clock shows them, with `Intl.DurationFormat`.                                                           |
+| `alarm.ts`        | The alarm, scheduled on the Web Audio clock.                                                                           |
+| `wakeLock.ts`     | `ScreenWakeLock`, which keeps the screen on while a clock runs.                                                        |
+| `timer.css`       | Its layouts and the dial's ring.                                                                                       |
+
+```mermaid
+flowchart LR
+  input["Presses, fields, keys"] --> ui["TimerUI"]
+  ui -- "start, pause, edit, lap" --> clocks["Countdown<br/>built on Stopwatch"]
+  clocks -- "state: timestamps" --> store["ToolStore"]
+  ui -- "set(delay) on Start" --> alarm["Alarm<br/>Web Audio clock"]
+  ui -- "hold while running" --> lock["ScreenWakeLock"]
+  ui -- "each frame while running" --> view["Display, ring, laps"]
+```
+
+### Keeping time
+
+- **Timestamps, not ticks.** A clock's state is when its current run started and the time from earlier runs, so the time is right however rarely it's read, including after the page was in the background. Frames redraw it only while a clock runs and the page is visible. The timestamps are epoch time (`Date.now()`), so they survive a reload.
+- **Saved as it changes.** Each start, pause, edit, lap, and reset saves the clock to the tool's store, so a running timer or stopwatch carries on after switching tools or reloading, and a countdown that ended meanwhile shows as finished without ringing again.
+- **The alarm is scheduled when the countdown starts**, on the audio clock, rather than started when the countdown ends. Browsers slow timers in background pages, but the audio clock keeps time. Destroying the tool closes the audio, so the alarm sounds only while the timer is open. Browsers only let audio start after a press, so a countdown restored on a fresh page load can't ring until the page has been pressed. Phones that can vibrate also buzz when the countdown is first seen to have finished.
+- **The screen stays on** while either clock runs, through the Screen Wake Lock API where it exists. The browser drops the lock when the page is hidden, so it's requested again when the page is shown.
+
+### Behaviour decisions
+
+- **The fields are editable whenever the countdown isn't running.** Idle, they set the duration. Paused, they show and set the time left, and the ring shows it against the duration the countdown was started with, so adding time fills the ring back up and removing time shrinks it. A time longer than that duration starts a new countdown of that length, with a full ring. Every edit is measured against the started duration rather than the edit before it, so typing through an empty field or a larger number on the way doesn't change the result.
+- **Presets work whenever the countdown isn't running**, the same as typing that time. A finished countdown is reset first.
+- **A finished countdown shows `00:00` blinking**, or steady for people who prefer reduced motion, until it's reset, restarted, or given a preset.
+- **The stopwatch's second button is Lap while running and Reset while paused**, as on a real stopwatch. `R` resets in either state.
+- **Laps show newest first**, with each lap's own time and the total at that lap.
 
 ## Deployment
 
