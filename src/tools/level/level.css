@@ -1,0 +1,206 @@
+@layer tools {
+  /* The vial, the readout, and the zero buttons, centred. A notice replaces them where needed. */
+  .level {
+    --level-ok: light-dark(#2e7d32, #81c784);
+    --level-liquid: light-dark(#e3eccb, #3b4426);
+    --level-bubble: light-dark(#ffffff, #d7e2b5);
+
+    display: grid;
+    box-sizing: border-box;
+    min-block-size: 100cqh;
+    padding: 16px max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom))
+      max(16px, env(safe-area-inset-left));
+    color: var(--color-text);
+    font-family: var(--font-ui);
+  }
+
+  .level__content {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 20px;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .level__notice {
+    display: grid;
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  .level__instrument {
+    --size: max(12rem, min(85cqi, 100cqh - 15rem, 28rem));
+
+    display: grid;
+    place-items: center;
+    inline-size: var(--size);
+    block-size: var(--size);
+  }
+
+  .level__vial {
+    --bubble: calc(var(--size) * 0.18);
+
+    position: relative;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    border: 2px solid var(--color-border);
+    background-color: var(--level-liquid);
+
+    &[hidden] {
+      display: none;
+    }
+
+    .level--level & {
+      border-color: var(--level-ok);
+    }
+  }
+
+  .level__vial--surface {
+    --travel: calc((var(--size) - var(--bubble)) / 2 - 4px);
+
+    inline-size: 100%;
+    block-size: 100%;
+    border-radius: 50%;
+  }
+
+  /* A tube along the edge nearest the ground, turned when the screen doesn't rotate with the device. */
+  .level__vial--edge {
+    --travel: calc((var(--size) - var(--bubble)) / 2 - 6px);
+
+    inline-size: 100%;
+    block-size: calc(var(--bubble) + 12px);
+    border-radius: 999px;
+    rotate: var(--level-turn, 0deg);
+  }
+
+  /* Rings the bubble sits inside when level. */
+  .level__target,
+  .level__marks {
+    position: absolute;
+    box-sizing: border-box;
+    border: 2px solid var(--color-text-muted);
+  }
+
+  .level__target {
+    inline-size: calc(var(--bubble) + 10px);
+    block-size: calc(var(--bubble) + 10px);
+    border-radius: 50%;
+    outline: 1px solid var(--color-border);
+    outline-offset: calc(var(--size) * 0.14);
+  }
+
+  .level__marks {
+    inline-size: calc(var(--bubble) + 10px);
+    block-size: 100%;
+    border-block: 0;
+  }
+
+  /* Moves with translate, which the GPU composites. */
+  .level__bubble {
+    inline-size: var(--bubble);
+    block-size: var(--bubble);
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #fff, var(--level-bubble) 60%);
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15);
+    translate: calc(var(--level-x, 0) * var(--travel)) calc(var(--level-y, 0) * var(--travel));
+
+    .level--level & {
+      box-shadow: inset 0 0 0 3px var(--level-ok);
+    }
+  }
+
+  .level__readout {
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+    text-align: center;
+
+    & p {
+      margin: 0;
+    }
+  }
+
+  .level__angle {
+    font-size: 2.5rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+
+    .level--level & {
+      color: var(--level-ok);
+    }
+  }
+
+  .level__axes {
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  .level__state {
+    min-block-size: 1.5em;
+    color: var(--color-text-muted);
+    text-wrap: balance;
+
+    .level--level & {
+      color: var(--level-ok);
+      font-weight: 600;
+    }
+  }
+
+  .level__actions {
+    display: flex;
+    gap: 12px;
+  }
+
+  .level__button {
+    box-sizing: border-box;
+    min-block-size: max(var(--target-size), 40px);
+    padding: 4px 16px;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background-color: var(--color-surface);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+
+    @media (hover: hover) {
+      &:not(:disabled):hover {
+        background-color: var(--color-hover);
+      }
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-accent);
+      outline-offset: 2px;
+    }
+
+    &:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+  }
+
+  @container toolbox-stage (aspect-ratio > 5 / 4) and (height <= 520px) and (width >= 440px) {
+    .level__content {
+      grid-template-columns: auto auto;
+      grid-template-rows: auto auto;
+      align-items: center;
+      column-gap: 32px;
+    }
+
+    .level__instrument {
+      --size: max(10rem, min(100cqh - 3rem, 50cqi));
+
+      grid-row: span 2;
+    }
+  }
+}

@@ -41,16 +41,21 @@ flowchart LR
 | `src/shell/indexedDBBackend.ts` | The `StorageBackend` the toolbox uses: one IndexedDB database.                                                                                                                                                                                  |
 | `src/shell/files.ts`            | Opening and saving files the user picks, with the File System Access API or a file input and download link.                                                                                                                                     |
 | `src/shell/memoryBackend.ts`    | A `StorageBackend` that keeps records only until the page closes. Tools fall back to it when the device's storage can't be read, and tests use it.                                                                                              |
+| `src/shell/notice.ts`           | Cards a tool shows in place of its content: a notice, such as "No compass on this device", or a request for access that asks on a press. The permission screen for sensors, the location, the microphone, and the camera.                       |
 | `src/shell/lightDismiss.ts`     | Closes a modal `<dialog>` on a click outside it where `closedby="any"` isn't supported. The panel and the notepad's dialog share it.                                                                                                            |
 | `src/shell/testDoubles.ts`      | The in-memory backend and stand-in file access for tests, since jsdom has neither IndexedDB nor file pickers.                                                                                                                                   |
 | `src/shell/toolbox.css`         | The cascade layers, theme tokens, and the shell's layout.                                                                                                                                                                                       |
 | `src/tools/types.ts`            | The contract between the shell and its tools.                                                                                                                                                                                                   |
+| `src/tools/orientationStart.ts` | Starts a tool that reads the orientation sensor: asks for access where needed, and shows a notice where there's no sensor. The compass and the level share it.                                                                                  |
 | `src/tools/choiceOption.ts`     | Builds a tool option from a list of choices, passing on only values among them.                                                                                                                                                                 |
 | `src/tools/registry.ts`         | Every tool, in panel order. The first is the default.                                                                                                                                                                                           |
 | `src/tools/calculator/`         | The calculator. See [The calculator](#the-calculator).                                                                                                                                                                                          |
 | `src/tools/notepad/`            | The notepad. See [The notepad](#the-notepad).                                                                                                                                                                                                   |
 | `src/tools/timer/`              | The timer and stopwatch. See [The timer](#the-timer).                                                                                                                                                                                           |
+| `src/tools/compass/`            | The compass. See [The compass and the level](#the-compass-and-the-level).                                                                                                                                                                       |
+| `src/tools/level/`              | The bubble level. See [The compass and the level](#the-compass-and-the-level).                                                                                                                                                                  |
 | `lib/dom.ts`                    | `requireElement`, which finds an element in the app's own markup or throws, naming the selector.                                                                                                                                                |
+| `lib/orientation.ts`            | The orientation sensor: asking for access, listening for readings or deciding there's no sensor, and the geometry the compass and the level share.                                                                                              |
 | `lib/guards.ts`                 | `isOneOf`, which checks that a value, such as a stored setting or a radio button's value, is one of a list.                                                                                                                                     |
 | `lib/error.ts`                  | `wrapError` helper, reachable through the `@lib/*` path alias. Nothing uses it yet.                                                                                                                                                             |
 | `public/`                       | Files copied to the site as they are. `favicon.svg` is the icon's source, and `favicon-32.png` and `apple-touch-icon.png` are renders of it for browsers that need PNG. iOS adds its own rounded corners, so the touch icon has square corners. |
@@ -358,6 +363,54 @@ flowchart LR
 - **A finished countdown shows `00:00` blinking**, or steady for people who prefer reduced motion, until it's reset, restarted, or given a preset.
 - **The stopwatch's second button is Lap while running and Reset while paused**, as on a real stopwatch. `R` resets in either state.
 - **Laps show newest first**, with each lap's own time and the total at that lap.
+
+## The compass and the level
+
+Both read the device's orientation sensor, through `lib/orientation.ts`, and start through `startOrientation` in `src/tools/orientationStart.ts`:
+
+```mermaid
+flowchart TD
+  mount["mount()"] --> events{"Orientation<br/>events?"}
+  events -- "no" --> unavailable["Notice: not on this device"]
+  events -- "yes" --> needs{"Needs a press<br/>to ask?"}
+  needs -- "yes: Safari on iOS,<br/>recent Chrome" --> ask["Permission card<br/>explains, then asks"]
+  ask -- "granted" --> watch
+  ask -- "refused" --> ask
+  needs -- "no" --> watch["watchOrientation()"]
+  watch -- "useful reading" --> render["Draw once per frame"]
+  watch -- "none in 1.5s" --> unavailable
+```
+
+- **Readings** are the standard `alpha`, `beta`, and `gamma` angles. Desktop browsers send none, or one of all `null`s, so a tool that gets no useful reading within 1.5 seconds shows a notice instead.
+- **Permission:** where the browser has `DeviceOrientationEvent.requestPermission()`, it only asks during a press, so the tool first shows a card from `src/shell/notice.ts` that says why it wants access, with a button that asks. A refusal says how to allow access, and keeps the button.
+- **Drawing:** readings can arrive faster than frames, so each tool keeps the latest and draws once per frame. The dial turns and the bubble moves with CSS `rotate` and `translate`, which the GPU composites.
+- **Screen rotation:** readings are in the device's axes, so they're turned by `screen.orientation.angle` into the screen's, which differ in landscape.
+
+### The compass
+
+| File                | Responsibility                                                                  |
+| ------------------- | ------------------------------------------------------------------------------- |
+| `compass.html`      | The dial, its fixed pointer, the readout, and where a notice goes.              |
+| `compassUIClass.ts` | `CompassUI`: draws the dial's ticks and labels, and turns it with each reading. |
+| `heading.ts`        | Headings from readings, compass points, and `HeadingSmoother`. No DOM.          |
+
+- **The heading** is Safari's own `webkitCompassHeading` where it exists. Otherwise it comes from `deviceorientationabsolute`, Chrome's readings relative to north, as `360 - alpha`, which is the direction the top of the device points along the ground, however it's tilted. Plain `deviceorientation` readings that aren't relative to north are ignored.
+- **It's magnetic north**, which is what both sources give, and the readout says so.
+- **Tilted beyond 65°** from flat, the top of the device points too far up or down to give a heading, so the dial holds still and asks for the device to be held flat. Safari's accuracy, where it's poor, asks for a figure eight to calibrate.
+- **Smoothing** averages headings as directions, so 359° and 1° average to 0°. The dial's rotation keeps counting past 360°, so it always turns the short way round.
+
+### The level
+
+| File              | Responsibility                                                                        |
+| ----------------- | ------------------------------------------------------------------------------------- |
+| `level.html`      | The round and straight vials, the readout, the zero buttons, and where a notice goes. |
+| `levelUIClass.ts` | `LevelUI`: moves the bubble with each reading, and keeps the zero.                    |
+| `tilt.ts`         | `LevelMeter`, which turns readings into tilt, and zeroing. No DOM.                    |
+
+- **Which way is up** comes from `beta` and `gamma` as a vector in the device's axes (`upVector`), smoothed, and turned into the screen's. The vector has no gimbal problems near upright, where the angles themselves jump.
+- **Two levels in one.** Lying within 45° of flat, it's a round surface level, showing tilt across each axis and in total. Stood up beyond 55°, it's a straight edge level along the edge nearest the ground. Between the two it keeps whichever it was, so it doesn't flicker at the boundary.
+- **The bubble floats to the higher side** and reaches the end of its vial at 10°. Within 0.5° counts as level, and turns the vial and readout green.
+- **Set zero** makes the current position read as level, for a phone that rocks on its camera, or to compare one surface with another. The surface and edge levels each have their own zero. It's kept in the tool's store, and **Clear zero** removes it.
 
 ## Deployment
 
