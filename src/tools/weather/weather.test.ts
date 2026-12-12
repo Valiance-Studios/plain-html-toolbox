@@ -5,7 +5,7 @@ import type {WeatherDependencies} from './weatherUIClass';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vite-plus/test';
 import {createMemoryBackend} from '@shell/testDoubles';
 import {createToolStore} from '@shell/toolStore';
-import {sampleForecastResponse, sampleSearchResponse} from './testForecast';
+import {sampleForecastResponse, samplePlaceNameResponse, sampleSearchResponse} from './testForecast';
 import markup from './weather.html?raw';
 import {MESSAGES, STALE_AFTER_MS, WeatherUI} from './weatherUIClass';
 
@@ -37,15 +37,22 @@ describe('Weather', () => {
   };
 
   /**
-   * Answers forecasts and searches from the samples, by the URL's host.
+   * Answers forecasts, searches, and place names from the samples, by the URL's host.
    */
   const answerFromSamples = (): void => {
-    fetcher.mockImplementation((url) =>
-      Promise.resolve(
-        Response.json(url.host.startsWith('geocoding') ? sampleSearchResponse() : sampleForecastResponse()),
-      ),
-    );
+    fetcher.mockImplementation((url) => {
+      if (url.host.startsWith('geocoding')) {
+        return Promise.resolve(Response.json(sampleSearchResponse()));
+      }
+      if (url.host === 'api.bigdatacloud.net') {
+        return Promise.resolve(Response.json(samplePlaceNameResponse()));
+      }
+      return Promise.resolve(Response.json(sampleForecastResponse()));
+    });
   };
+
+  const forecastCalls = (): URL[] =>
+    fetcher.mock.calls.map(([url]) => url).filter((url) => url.host === 'api.open-meteo.com');
 
   const useLocation = async (): Promise<void> => {
     query<HTMLButtonElement>('.weather__welcome [data-action="locate"]').click();
@@ -83,10 +90,9 @@ describe('Weather', () => {
     await mountWeather();
     await useLocation();
 
-    const url = fetcher.mock.calls[0]?.[0];
+    const url = forecastCalls()[0];
     expect(url?.searchParams.get('latitude')).toBe('52.52');
     expect(url?.searchParams.get('longitude')).toBe('13.4');
-    expect(text('.weather__place-name')).toBe('My location');
     expect(text('.weather__temperature')).toBe('68°F');
     expect(text('.weather__condition')).toBe('Partly cloudy');
     expect(text('.weather__wind')).toBe('10 mph W');
@@ -97,12 +103,43 @@ describe('Weather', () => {
     expect(status()).toMatch(/^Updated /);
   });
 
+  it('names the device’s location through BigDataCloud, sending rounded coordinates', async () => {
+    await mountWeather();
+    await useLocation();
+    await vi.waitFor(() => expect(text('.weather__place-name')).toBe('Berlin'));
+
+    const url = fetcher.mock.calls.map(([called]) => called).find((called) => called.host === 'api.bigdatacloud.net');
+    expect(url?.searchParams.get('latitude')).toBe('52.52');
+    expect(url?.searchParams.get('longitude')).toBe('13.4');
+    expect(url?.searchParams.get('localityLanguage')).toBe('en');
+    await vi.waitFor(() =>
+      expect(backend.records.get('weather:places')).toEqual([
+        expect.objectContaining({id: 'here', name: 'Berlin', detail: 'Germany'}),
+      ]),
+    );
+  });
+
+  it('keeps calling the location “My location” when it cannot be named', async () => {
+    fetcher.mockImplementation((url) =>
+      url.host === 'api.bigdatacloud.net'
+        ? Promise.reject(new TypeError('Failed to fetch'))
+        : Promise.resolve(Response.json(sampleForecastResponse())),
+    );
+    await mountWeather();
+    await useLocation();
+    await vi.waitFor(() => expect(fetcher.mock.calls.some(([url]) => url.host === 'api.bigdatacloud.net')).toBe(true));
+    await Promise.resolve();
+    expect(text('.weather__place-name')).toBe('My location');
+    expect(text('.weather__condition')).toBe('Partly cloudy');
+    expect(status()).toMatch(/^Updated /);
+  });
+
   it('switches units without fetching again', async () => {
     await mountWeather();
     await useLocation();
     ui?.setUnits('metric');
     expect(text('.weather__temperature')).toBe('20°C');
-    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(forecastCalls()).toHaveLength(1);
   });
 
   it('says when the location is refused', async () => {
@@ -157,7 +194,7 @@ describe('Weather', () => {
     ui?.destroy();
     time += STALE_AFTER_MS - 1;
     await mountWeather();
-    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(forecastCalls()).toHaveLength(1);
   });
 
   it('says when it cannot reach Open-Meteo and has nothing saved', async () => {

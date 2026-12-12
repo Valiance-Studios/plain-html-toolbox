@@ -35,7 +35,7 @@ To deploy, install the [Firebase CLI](https://firebase.google.com/docs/cli), run
 
 ## Third-party services
 
-The weather tool fetches forecasts and place searches from [Open-Meteo](https://open-meteo.com), straight from the browser, with no account or API key. Its free API is for **non-commercial use only**, up to 10,000 calls a day, and its data is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), so the tool credits it. Commercial use needs one of Open-Meteo's paid plans, or a self-hosted copy of its open-source server. Searches and locations, rounded to about a kilometre, go to Open-Meteo, and nothing else leaves the device.
+The weather tool fetches forecasts and place searches from [Open-Meteo](https://open-meteo.com), straight from the browser, with no account or API key. Its free API is for **non-commercial use only**, up to 10,000 calls a day, and its data is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), so the tool credits it. Commercial use needs one of Open-Meteo's paid plans, or a self-hosted copy of its open-source server. Searches and locations, rounded to about a kilometre, go to Open-Meteo. The device's location, rounded the same way, also goes to [BigDataCloud](https://www.bigdatacloud.com/free-api/free-reverse-geocode-to-city-api)'s free reverse geocoding, which needs no key, to find its name. Nothing else leaves the device.
 
 ## Documentation
 

@@ -122,12 +122,17 @@
     }
   }
 
+  /*
+   * Its mask makes a stacking context, which paints it above the face. Its masked-out centre would still catch taps,
+   * so it takes none, and the duration fields under it can be edited.
+   */
   .timer__ring {
     --timer-ring-fill: var(--color-accent);
     --timer-ring-track: var(--color-border);
     --timer-ring-thickness: max(6px, calc(var(--dial) * 0.045));
 
     appearance: none;
+    pointer-events: none;
     inline-size: 100%;
     block-size: 100%;
     margin: 0;

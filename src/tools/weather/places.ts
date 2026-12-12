@@ -6,6 +6,11 @@ import type {Coordinates, Place} from './openMeteo';
 import {roundCoordinates} from './openMeteo';
 
 export const HERE_ID = 'here';
+
+/**
+ * The device's location until BigDataCloud names it, or if it can't.
+ */
+export const HERE_NAME = 'My location';
 export const MAX_PLACES = 12;
 
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
@@ -45,7 +50,7 @@ export function forgetPlace(places: readonly Place[], id: string): Place[] {
  * A place for the device's location. Its coordinates are rounded before they're kept or sent anywhere.
  */
 export function herePlace(coordinates: Coordinates): Place {
-  return {id: HERE_ID, name: 'My location', detail: '', ...roundCoordinates(coordinates)};
+  return {id: HERE_ID, name: HERE_NAME, detail: '', ...roundCoordinates(coordinates)};
 }
 
 export type LocationProblem = 'denied' | 'unavailable' | 'unsupported';
@@ -76,4 +81,11 @@ export function locate(geolocation: Geolocation | undefined = navigator.geolocat
       {enableHighAccuracy: false, maximumAge: 10 * 60_000, timeout: 20_000},
     );
   });
+}
+
+/**
+ * Whether a place is the device's location and still has no name of its own.
+ */
+export function isUnnamedHere(place: Place): boolean {
+  return place.id === HERE_ID && place.name === HERE_NAME;
 }

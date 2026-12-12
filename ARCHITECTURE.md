@@ -1,6 +1,6 @@
 # Architecture
 
-A static, single-page toolbox built with plain HTML, CSS, and TypeScript, using Vite+ to build. It has no runtime dependencies, no UI framework, and no backend of its own. The weather tool is the only part that uses the network, fetching forecasts from Open-Meteo. A small shell shows one tool at a time, and each tool is a self-contained folder under `src/tools/`. This document describes how the code fits together. For how to work on it, see [CLAUDE.md](CLAUDE.md).
+A static, single-page toolbox built with plain HTML, CSS, and TypeScript, using Vite+ to build. It has no runtime dependencies, no UI framework, and no backend of its own. The weather tool is the only part that uses the network, fetching forecasts from Open-Meteo, and the name of the device's location from BigDataCloud. A small shell shows one tool at a time, and each tool is a self-contained folder under `src/tools/`. This document describes how the code fits together. For how to work on it, see [CLAUDE.md](CLAUDE.md).
 
 ## Overview
 
@@ -359,7 +359,7 @@ flowchart LR
 
 ### Behaviour decisions
 
-- **The fields are editable whenever the countdown isn't running.** Idle, they set the duration. Paused, they show and set the time left, and the ring shows it against the duration the countdown was started with, so adding time fills the ring back up and removing time shrinks it. A time longer than that duration starts a new countdown of that length, with a full ring. Every edit is measured against the started duration rather than the edit before it, so typing through an empty field or a larger number on the way doesn't change the result.
+- **The fields are editable whenever the countdown isn't running.** Idle, they set the duration. The ring is laid over them, and its mask paints it above them, so it takes no pointer events, or its see-through centre would catch the taps meant for the fields. Paused, they show and set the time left, and the ring shows it against the duration the countdown was started with, so adding time fills the ring back up and removing time shrinks it. A time longer than that duration starts a new countdown of that length, with a full ring. Every edit is measured against the started duration rather than the edit before it, so typing through an empty field or a larger number on the way doesn't change the result.
 - **Presets work whenever the countdown isn't running**, the same as typing that time. A finished countdown is reset first.
 - **A finished countdown shows `00:00` blinking**, or steady for people who prefer reduced motion, until it's reset, restarted, or given a preset.
 - **The stopwatch's second button is Lap while running and Reset while paused**, as on a real stopwatch. `R` resets in either state.
@@ -415,7 +415,9 @@ flowchart TD
 
 ## The weather
 
-The weather shows the forecast for the device's location or a place found by name, from [Open-Meteo](https://open-meteo.com), which needs no account or key and allows requests from any site. Its free API is for non-commercial use, and its data needs crediting, which the footer does.
+The weather shows the forecast for the device's location or a place found by name, from [Open-Meteo](https://open-meteo.com), which needs no account or key and allows requests from any site. Its free API is for non-commercial use, and its data needs crediting, which the footer does. Open-Meteo only finds places by name, so the device's location is named by [BigDataCloud](https://www.bigdatacloud.com/free-api/free-reverse-geocode-to-city-api)'s free client-side reverse geocoding, which also needs no key. The footer credits it too.
+
+Everything is in one column, at most 40rem wide: the place button, then now (the icon, temperature, condition, and the day's range, stacked and centred, then six details), the next 24 hours, the next 7 days, and the footer.
 
 | File                | Responsibility                                                                                                             |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------- |
@@ -423,28 +425,32 @@ The weather shows the forecast for the device's location or a place found by nam
 | `index.ts`          | `mount()`: inserts the markup, creates a `WeatherUI`, and offers the units as an option.                                   |
 | `weatherUIClass.ts` | `WeatherUI`: choosing places, fetching and keeping forecasts, and rendering them.                                          |
 | `openMeteo.ts`      | Open-Meteo's URLs, fetching, and checking its responses into the tool's types. No DOM.                                     |
+| `bigDataCloud.ts`   | Naming coordinates through BigDataCloud, with the same fetching as Open-Meteo. No DOM.                                     |
 | `conditions.ts`     | Weather codes as words and icons, units, and the place's local times. No DOM.                                              |
 | `places.ts`         | Saved places, and the device's location through the Geolocation API.                                                       |
-| `testForecast.ts`   | Sample Open-Meteo responses for the tests.                                                                                 |
-| `weather.css`       | Its layouts, the popover, and the week's temperature bars.                                                                 |
+| `testForecast.ts`   | Sample Open-Meteo and BigDataCloud responses for the tests.                                                                |
+| `weather.css`       | Its column, the popover, and the week's temperature bars.                                                                  |
 
 ```mermaid
 flowchart LR
   ui["WeatherUI"] -- "search" --> geocoding["Open-Meteo<br/>geocoding API"]
   ui -- "Use my location" --> geo["Geolocation API"]
   geo -- "rounded coordinates" --> ui
+  ui -- "rounded coordinates" --> reverse["BigDataCloud<br/>reverse geocoding"]
+  reverse -- "city, region, country" --> ui
   ui -- "coordinates" --> forecastApi["Open-Meteo<br/>forecast API"]
   forecastApi -- "JSON" --> parse["parseForecast"]
   parse --> render["Now, 24 hours, 7 days"]
   ui -- "places, current, units,<br/>last forecast" --> store["ToolStore"]
 ```
 
-- **Privacy:** nothing is fetched until a place is chosen. The welcome and the popover say that searches and the location go to Open-Meteo, before the browser asks for the location. Coordinates are rounded to two decimal places, about a kilometre, before they're kept or sent. "My location" is found again only when chosen again, so the browser asks no more often than needed.
+- **Privacy:** nothing is fetched until a place is chosen. The welcome and the popover say that searches and the location go to Open-Meteo, and the location to BigDataCloud, before the browser asks for the location. Coordinates are rounded to two decimal places, about a kilometre, before they're kept or sent. "My location" is found again only when chosen again, so the browser asks no more often than needed.
 - **Fetching:** each request can be cancelled, so choosing another place mid-request drops the old one, and times out after 15 seconds. Any failure, including a response that isn't the expected shape, shows in the status line.
 - **Keeping the forecast:** the last forecast is stored as Open-Meteo sent it, with when it was fetched, and checked by the same parser when it's read back. It shows at once on the next visit, even offline. It's fetched again when it's 15 minutes old, on opening the tool or returning to the page, or with the refresh button. If that fails, the status line says how old the shown forecast is.
 - **Units** are metric from Open-Meteo, and converted for display, so switching between °C and km/h and °F and mph is instant and needs no new request. The default is imperial where the reader's locale is in the US, Liberia, or Myanmar, and metric elsewhere.
 - **Times** are the place's own wall-clock times, which Open-Meteo sends without an offset. They're formatted as UTC from a `Date` built from their fields, so they show the place's time wherever the reader is.
 - **Places** are saved newest first, up to 12, each with Open-Meteo's id, and can be forgotten from the popover.
+- **Naming the location:** the forecast is fetched first, then the location is named, so a slow or failed lookup never holds up the weather. Until it's named, or if it can't be, such as at sea or offline, it's called "My location". The name is saved with the place, and a saved location still called "My location" is named again when the tool opens. A lookup is dropped if the location is chosen again or forgotten meanwhile.
 
 ## Deployment
 
@@ -458,6 +464,6 @@ flowchart LR
   site -- "HTTPS" --> visitors["Public visitors"]
 ```
 
-The project hosts other sites too, so `hosting.site` in `firebase.json` must stay set. Without it, a deploy targets the project's default site. `.firebaserc` selects the project. `firebase.json` rewrites every path to `index.html`, so each tool's path loads the toolbox.
+The project hosts other sites too, so `hosting.site` in `firebase.json` must stay set. Without it, a deploy targets the project's default site. `.firebaserc` selects the project. `firebase.json` rewrites every path to `index.html`, so each tool's path loads the toolbox. Pages are served `no-cache`, so a browser checks for a new deploy on every visit rather than keeping the old page for Firebase's default hour. Only `assets/`, whose file names change with their content, is cached for a year, as `immutable`. A later header rule overrides an earlier one, so the `assets/` rule comes after the catch-all.
 
 The previous calculator-only site, `vs-valiance-studios-dev-calculator`, has been deleted. Firebase never reissues a deleted site ID, so its old links stay dead.

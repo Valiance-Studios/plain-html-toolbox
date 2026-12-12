@@ -44,7 +44,7 @@ Shipped. See "The weather" in [ARCHITECTURE.md](../ARCHITECTURE.md). What's left
 
 - **Commercial use**, if the toolbox ever needs it, means a paid Open-Meteo plan with its own API URL and key, or hosting Open-Meteo's open-source server.
 - **Severe weather alerts** aren't in Open-Meteo's free API.
-- **Naming "My location"** would need reverse geocoding, which Open-Meteo doesn't offer, so another service would learn the location too.
+- **Place names from Google**, through the Maps JavaScript API's Places library and a restricted key in GCP, could replace BigDataCloud for naming the location, if its names fall short.
 
 ## Other ideas
 
