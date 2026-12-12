@@ -123,7 +123,15 @@ export async function searchPlaces(
   return parsePlaces(await getJson(searchUrl(name, language), signal, fetcher));
 }
 
-async function getJson(url: URL, signal: AbortSignal, fetcher: FetchFunction): Promise<unknown> {
+/**
+ * A service's JSON answer, with a `WeatherServiceError` naming the service when it can't be reached or answers badly.
+ */
+export async function getJson(
+  url: URL,
+  signal: AbortSignal,
+  fetcher: FetchFunction,
+  service = 'Open-Meteo',
+): Promise<unknown> {
   let response: Response;
   try {
     response = await fetcher(url, {signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)])});
@@ -131,21 +139,22 @@ async function getJson(url: URL, signal: AbortSignal, fetcher: FetchFunction): P
     if (signal.aborted) {
       throw error;
     }
-    throw new WeatherServiceError('Open-Meteo could not be reached.', {cause: error});
+    throw new WeatherServiceError(`${service} could not be reached.`, {cause: error});
   }
   if (!response.ok) {
-    throw new WeatherServiceError(`Open-Meteo answered ${response.status}.`);
+    throw new WeatherServiceError(`${service} answered ${response.status}.`);
   }
   try {
     return await response.json();
   } catch (error) {
-    throw new WeatherServiceError('Open-Meteo sent something that is not JSON.', {cause: error});
+    throw new WeatherServiceError(`${service} sent something that is not JSON.`, {cause: error});
   }
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
-const isString = (value: unknown): value is string => typeof value === 'string';
+export const isString = (value: unknown): value is string => typeof value === 'string';
 
 function numberAt(record: Record<string, unknown>, key: string): number {
   const value = record[key];

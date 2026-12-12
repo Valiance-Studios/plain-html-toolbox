@@ -62,3 +62,18 @@ export function sampleSearchResponse(): Record<string, unknown> {
     generationtime_ms: 0.5,
   };
 }
+
+/**
+ * BigDataCloud's answer for Berlin, trimmed to the fields that are read.
+ */
+export function samplePlaceNameResponse(): Record<string, unknown> {
+  return {
+    latitude: 52.52,
+    longitude: 13.4,
+    city: 'Berlin',
+    locality: 'Mitte',
+    principalSubdivision: 'Berlin',
+    countryName: 'Germany',
+    countryCode: 'DE',
+  };
+}

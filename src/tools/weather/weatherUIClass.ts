@@ -1,4 +1,5 @@
 import type {ToolStore} from '@shell/toolStore';
+import type {PlaceName} from './bigDataCloud';
 import type {UnitSystem} from './conditions';
 import type {FetchFunction, Forecast, Place} from './openMeteo';
 
@@ -16,8 +17,9 @@ import {
 
 import {requireElement} from '@lib/dom';
 import {isOneOf} from '@lib/guards';
+import {namePlace} from './bigDataCloud';
 import {fetchForecast, parseForecast, searchPlaces, WeatherServiceError} from './openMeteo';
-import {forgetPlace, herePlace, locate, LocationError, parsePlaceList, rememberPlace} from './places';
+import {forgetPlace, herePlace, isUnnamedHere, locate, LocationError, parsePlaceList, rememberPlace} from './places';
 
 export const STORE_KEYS = {places: 'places', current: 'current', units: 'units', forecast: 'forecast'} as const;
 
@@ -156,6 +158,7 @@ export class WeatherUI {
     this.loaded = true;
     this.render();
     this.refreshIfStale();
+    this.nameIfUnnamed(this.current);
   }
 
   private listen(): void {
@@ -231,8 +234,7 @@ export class WeatherUI {
     this.elements.results.replaceChildren();
 
     try {
-      const language = this.dependencies.language.split('-')[0] ?? 'en';
-      this.searchResults = await searchPlaces(query, language, search.signal, this.dependencies.fetch);
+      this.searchResults = await searchPlaces(query, this.languageCode(), search.signal, this.dependencies.fetch);
     } catch {
       if (!search.signal.aborted) {
         this.elements.searchStatus.textContent = MESSAGES.searchFailed;
@@ -278,6 +280,48 @@ export class WeatherUI {
     }
     this.render();
     void this.refresh();
+    this.nameIfUnnamed(place);
+  }
+
+  /**
+   * The device's location arrives as coordinates, so it's named afterwards. It stays "My location" if that fails.
+   */
+  private nameIfUnnamed(place: Place | undefined): void {
+    if (place && isUnnamedHere(place)) {
+      void this.nameHere(place);
+    }
+  }
+
+  private async nameHere(place: Place): Promise<void> {
+    const {signal} = this.controller;
+    let name: PlaceName | undefined;
+    try {
+      name = await namePlace(place, this.languageCode(), signal, this.dependencies.fetch);
+    } catch (error) {
+      if (!signal.aborted && !(error instanceof WeatherServiceError)) {
+        console.error(error);
+      }
+      return;
+    }
+    // Skipped if the location moved or was forgotten while it was being named.
+    if (!name || signal.aborted || !this.places.includes(place)) {
+      return;
+    }
+    const named: Place = {...place, ...name};
+    this.places = this.places.map((saved) => (saved === place ? named : saved));
+    this.save(STORE_KEYS.places, this.places);
+    if (this.current === place) {
+      this.current = named;
+    }
+    this.render();
+    this.renderSaved();
+  }
+
+  /**
+   * The language to ask for place names in, such as `en`.
+   */
+  private languageCode(): string {
+    return this.dependencies.language.split('-')[0] || 'en';
   }
 
   private forget(id: string): void {

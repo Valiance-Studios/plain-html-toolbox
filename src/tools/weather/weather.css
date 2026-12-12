@@ -1,5 +1,8 @@
 @layer tools {
-  /* The place and refresh buttons, then the forecast, then the status and credit. The stage scrolls a long forecast. */
+  /*
+   * One column: the place and refresh buttons, then the forecast, then the status and credit. The stage scrolls a long
+   * forecast.
+   */
   .weather {
     --weather-rain: light-dark(#1565c0, #64b5f6);
     --weather-cold: light-dark(#1e88e5, #64b5f6);
@@ -11,7 +14,7 @@
     gap: 20px;
     box-sizing: border-box;
     min-block-size: 100cqh;
-    max-inline-size: 72rem;
+    max-inline-size: 40rem;
     margin-inline: auto;
     padding: var(--weather-edge) max(var(--weather-edge), env(safe-area-inset-right))
       max(var(--weather-edge), env(safe-area-inset-bottom)) max(var(--weather-edge), env(safe-area-inset-left));
@@ -390,17 +393,13 @@
     stroke-width: 2.5;
   }
 
-  /* Now: the condition, temperature, and details. */
+  /* Now, stacked: the icon, temperature, condition, and range, then the details. */
   .weather__now {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    grid-template-areas:
-      'icon temperature'
-      'icon condition'
-      'icon range'
-      'details details';
+    display: flex;
+    flex-direction: column;
     align-items: center;
-    column-gap: 16px;
+    gap: 4px;
+    text-align: center;
 
     & p {
       margin: 0;
@@ -408,7 +407,6 @@
   }
 
   .weather__icon--now {
-    grid-area: icon;
     inline-size: 88px;
     block-size: 88px;
     color: var(--color-accent);
@@ -416,7 +414,6 @@
   }
 
   .weather__temperature {
-    grid-area: temperature;
     font-size: 3.5rem;
     font-weight: 600;
     line-height: 1;
@@ -424,20 +421,20 @@
   }
 
   .weather__condition {
-    grid-area: condition;
-    font-size: 1.125rem;
+    font-size: 1.375rem;
+    font-weight: 600;
   }
 
   .weather__range {
-    grid-area: range;
     color: var(--color-text-muted);
     font-variant-numeric: tabular-nums;
   }
 
+  /* Six details, in two or three columns so the rows come out even. */
   .weather__details {
-    grid-area: details;
+    align-self: stretch;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
     margin: 20px 0 0;
   }
@@ -601,6 +598,12 @@
     margin-inline-start: auto;
   }
 
+  @container toolbox-stage (width >= 560px) {
+    .weather__details {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
   /* Narrow stages: fewer columns in each day. */
   @container toolbox-stage (width <= 360px) {
     .weather__day {
@@ -615,30 +618,6 @@
 
     .weather__temperature {
       font-size: 2.75rem;
-    }
-  }
-
-  /* Wide stages: now and the next hours beside the week. */
-  @container toolbox-stage (width >= 860px) {
-    .weather__forecast {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      grid-template-areas:
-        'now daily'
-        'hourly daily';
-      column-gap: 32px;
-    }
-
-    .weather__now {
-      grid-area: now;
-    }
-
-    .weather__section--hourly {
-      grid-area: hourly;
-    }
-
-    .weather__section--daily {
-      grid-area: daily;
-      align-self: start;
     }
   }
 }
