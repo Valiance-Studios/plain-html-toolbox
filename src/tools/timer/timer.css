@@ -1,0 +1,427 @@
+@property --timer-progress {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+
+@layer tools {
+  /* The mode switch, then the current view, which takes the rest of the stage, then the status line. */
+  .timer {
+    --timer-edge: 16px;
+
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    justify-items: center;
+    gap: 12px;
+    box-sizing: border-box;
+    block-size: 100cqh;
+    padding: var(--timer-edge) max(var(--timer-edge), env(safe-area-inset-right))
+      max(var(--timer-edge), env(safe-area-inset-bottom)) max(var(--timer-edge), env(safe-area-inset-left));
+    color: var(--color-text);
+    font-family: var(--font-ui);
+  }
+
+  .timer__visually-hidden {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* Timer and Stopwatch: a segmented control built from radio buttons. */
+  .timer__modes {
+    display: flex;
+    margin: 0;
+    padding: 2px;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background-color: var(--color-surface);
+  }
+
+  .timer__mode {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-block-size: max(var(--target-size), 32px);
+    padding-inline: 16px;
+    border-radius: 999px;
+    font-size: 0.9375rem;
+    cursor: pointer;
+
+    &:has(:checked) {
+      background-color: var(--color-accent-wash);
+      color: var(--color-accent);
+      font-weight: 600;
+    }
+
+    &:has(:focus-visible) {
+      outline: 2px solid var(--color-accent);
+      outline-offset: 1px;
+    }
+
+    @media (hover: hover) {
+      &:not(:has(:checked)):hover {
+        background-color: var(--color-hover);
+      }
+    }
+  }
+
+  /* The radio stays in the label for the keyboard and screen readers, but the label shows the state. */
+  .timer__mode-input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* `safe` keeps the top reachable by scrolling when a view is taller than its space. */
+  .timer__view {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    align-content: safe center;
+    justify-items: center;
+    gap: 24px;
+    inline-size: 100%;
+    min-block-size: 0;
+    overflow: auto;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .timer__view--countdown {
+    grid-template-rows: auto auto;
+  }
+
+  .timer__side {
+    display: grid;
+    align-content: start;
+    justify-items: center;
+    gap: 16px;
+    inline-size: 100%;
+  }
+
+  /* The laps can shrink to the space left, and scroll. */
+  .timer__view--stopwatch .timer__side {
+    min-block-size: 0;
+  }
+
+  /* The countdown's dial: the ring, with the time or the duration fields in its centre. */
+  .timer__dial {
+    --dial: max(10rem, min(80cqi, 100cqh - 17rem, 22rem));
+
+    display: grid;
+    place-items: center;
+    inline-size: var(--dial);
+    block-size: var(--dial);
+
+    & > * {
+      grid-area: 1 / 1;
+    }
+  }
+
+  .timer__ring {
+    --timer-ring-fill: var(--color-accent);
+    --timer-ring-track: var(--color-border);
+    --timer-ring-thickness: max(6px, calc(var(--dial) * 0.045));
+
+    appearance: none;
+    inline-size: 100%;
+    block-size: 100%;
+    margin: 0;
+    border: 0;
+    border-radius: 50%;
+    background: conic-gradient(var(--timer-ring-fill) calc(var(--timer-progress) * 1turn), var(--timer-ring-track) 0);
+    mask-image: radial-gradient(
+      closest-side,
+      transparent calc(100% - var(--timer-ring-thickness)),
+      #000 calc(100% - var(--timer-ring-thickness) + 0.5px)
+    );
+
+    /* Separate rules, since a browser drops a whole selector list that has a pseudo-element it doesn't know. */
+    &::-webkit-progress-bar {
+      background: none;
+    }
+
+    &::-webkit-progress-value {
+      background: none;
+    }
+
+    &::-moz-progress-bar {
+      background: none;
+    }
+
+    @media (forced-colors: active) {
+      forced-color-adjust: none;
+      --timer-ring-fill: CanvasText;
+      --timer-ring-track: Canvas;
+    }
+  }
+
+  .timer__face {
+    display: grid;
+    place-items: center;
+  }
+
+  .timer__display {
+    margin: 0;
+    font-size: calc(var(--dial) * 0.19);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .timer__display--stopwatch {
+    font-size: max(2.5rem, min(15cqi, 24cqh, 6.5rem));
+  }
+
+  .timer--done .timer__display--countdown {
+    color: var(--color-accent);
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: timer-blink 1s steps(2, jump-none) infinite;
+    }
+  }
+
+  @keyframes timer-blink {
+    to {
+      opacity: 0.25;
+    }
+  }
+
+  .timer__duration {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-inline-size: 0;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .timer__field {
+    display: flex;
+    align-items: baseline;
+    gap: 2px;
+  }
+
+  /* At least 16px, so iOS doesn't zoom in when a field is focused. */
+  .timer__number {
+    box-sizing: content-box;
+    inline-size: 2ch;
+    padding: 2px;
+    border: 0;
+    border-block-end: 2px solid var(--color-border);
+    border-radius: 4px 4px 0 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: max(1rem, calc(var(--dial) * 0.13));
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    appearance: textfield;
+
+    &::-webkit-inner-spin-button,
+    &::-webkit-outer-spin-button {
+      appearance: none;
+      margin: 0;
+    }
+
+    &:focus-visible {
+      outline: none;
+      border-block-end-color: var(--color-accent);
+      background-color: var(--color-accent-wash);
+    }
+  }
+
+  .timer__unit {
+    color: var(--color-text-muted);
+    font-size: max(0.875rem, calc(var(--dial) * 0.06));
+  }
+
+  .timer__presets {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    max-inline-size: 22rem;
+  }
+
+  .timer__controls {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+  }
+
+  .timer__preset,
+  .timer__button {
+    box-sizing: border-box;
+    min-block-size: max(var(--target-size), 36px);
+    padding: 4px 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background-color: var(--color-surface);
+    color: inherit;
+    font: inherit;
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+
+    @media (hover: hover) {
+      &:not(:disabled):hover {
+        background-color: var(--color-hover);
+      }
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-accent);
+      outline-offset: 2px;
+    }
+
+    &:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+  }
+
+  .timer__button {
+    min-inline-size: 7.5rem;
+    min-block-size: 48px;
+    font-size: 1.0625rem;
+  }
+
+  .timer__button--primary {
+    border-color: var(--color-accent);
+    background-color: var(--color-accent);
+    color: var(--color-surface);
+    font-weight: 600;
+
+    @media (hover: hover) {
+      &:not(:disabled):hover {
+        background-color: color-mix(in oklab, var(--color-accent) 85%, var(--color-text));
+      }
+    }
+  }
+
+  .timer__readout {
+    display: grid;
+    justify-items: center;
+    gap: 24px;
+  }
+
+  .timer__laps {
+    box-sizing: border-box;
+    inline-size: min(100%, 24rem);
+    max-block-size: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: auto;
+    list-style: none;
+    border-block-start: 1px solid var(--color-border);
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .timer__lap {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 16px;
+    padding: 10px 4px;
+    border-block-end: 1px solid var(--color-border);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .timer__lap-total {
+    color: var(--color-text-muted);
+  }
+
+  .timer__status {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.9375rem;
+    text-align: center;
+    text-wrap: pretty;
+
+    .timer--done & {
+      color: var(--color-accent);
+      font-weight: 600;
+    }
+  }
+
+  /* Short stages: the presets share one row, which scrolls sideways if they don't fit, so the dial keeps its height. */
+  @container toolbox-stage (height <= 600px) {
+    .timer__presets {
+      flex-wrap: nowrap;
+      justify-content: safe center;
+      box-sizing: border-box;
+      max-inline-size: 100%;
+      overflow-x: auto;
+      padding: 3px;
+      scrollbar-width: thin;
+    }
+
+    .timer__preset {
+      flex: none;
+    }
+
+    .timer__dial {
+      --dial: max(8rem, min(80cqi, 100cqh - 14.5rem, 22rem));
+    }
+  }
+
+  /* Short, wide stages, such as phones held sideways: the view's two parts sit side by side. */
+  @container toolbox-stage (aspect-ratio > 5 / 4) and (height <= 520px) and (width >= 440px) {
+    .timer__view {
+      grid-template-rows: minmax(0, 1fr);
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      gap: 24px;
+    }
+
+    .timer__dial {
+      --dial: max(8rem, min(100cqh - 7rem, 40cqi));
+    }
+
+    .timer__presets {
+      flex-wrap: wrap;
+      max-inline-size: 22rem;
+      overflow: visible;
+    }
+
+    .timer__button {
+      min-inline-size: 6rem;
+    }
+
+    .timer__side {
+      align-content: center;
+      max-block-size: 100%;
+    }
+
+    .timer__view--stopwatch .timer__side {
+      align-self: stretch;
+      align-content: start;
+    }
+
+    .timer__display--stopwatch {
+      font-size: max(2rem, min(9cqi, 22cqh));
+    }
+
+    .timer__lap {
+      gap: 10px;
+      font-size: 0.875rem;
+    }
+  }
+}

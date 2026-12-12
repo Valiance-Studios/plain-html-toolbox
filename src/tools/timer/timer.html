@@ -1,0 +1,108 @@
+<div class="timer">
+  <fieldset class="timer__modes">
+    <legend class="timer__visually-hidden">Mode</legend>
+    <label class="timer__mode">
+      <input class="timer__mode-input" type="radio" name="timer-mode" value="countdown" checked />
+      <span>Timer</span>
+    </label>
+    <label class="timer__mode">
+      <input class="timer__mode-input" type="radio" name="timer-mode" value="stopwatch" />
+      <span>Stopwatch</span>
+    </label>
+  </fieldset>
+
+  <section class="timer__view timer__view--countdown" aria-label="Timer">
+    <div class="timer__dial">
+      <progress class="timer__ring" max="1" value="1" aria-label="Time left"></progress>
+      <div class="timer__face">
+        <p class="timer__display timer__display--countdown" role="timer" hidden>05:00</p>
+        <fieldset class="timer__duration">
+          <legend class="timer__visually-hidden">Duration</legend>
+          <label class="timer__field">
+            <input
+              class="timer__number"
+              type="number"
+              inputmode="numeric"
+              min="0"
+              max="99"
+              value="0"
+              data-unit="hours"
+              aria-label="Hours"
+            />
+            <span class="timer__unit" aria-hidden="true">h</span>
+          </label>
+          <label class="timer__field">
+            <input
+              class="timer__number"
+              type="number"
+              inputmode="numeric"
+              min="0"
+              max="59"
+              value="5"
+              data-unit="minutes"
+              aria-label="Minutes"
+            />
+            <span class="timer__unit" aria-hidden="true">m</span>
+          </label>
+          <label class="timer__field">
+            <input
+              class="timer__number"
+              type="number"
+              inputmode="numeric"
+              min="0"
+              max="59"
+              value="0"
+              data-unit="seconds"
+              aria-label="Seconds"
+            />
+            <span class="timer__unit" aria-hidden="true">s</span>
+          </label>
+        </fieldset>
+      </div>
+    </div>
+
+    <div class="timer__side">
+      <div class="timer__presets" role="group" aria-label="Presets">
+        <button class="timer__preset" type="button" data-minutes="1">1 min</button>
+        <button class="timer__preset" type="button" data-minutes="3">3 min</button>
+        <button class="timer__preset" type="button" data-minutes="5">5 min</button>
+        <button class="timer__preset" type="button" data-minutes="10">10 min</button>
+        <button class="timer__preset" type="button" data-minutes="15">15 min</button>
+        <button class="timer__preset" type="button" data-minutes="25">25 min</button>
+      </div>
+      <div class="timer__controls">
+        <button class="timer__button" type="button" data-action="countdown-reset" title="R">Reset</button>
+        <button class="timer__button timer__button--primary" type="button" data-action="countdown-toggle" title="Space">
+          Start
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <section class="timer__view timer__view--stopwatch" aria-label="Stopwatch" hidden>
+    <div class="timer__readout">
+      <p class="timer__display timer__display--stopwatch" role="timer">00:00.00</p>
+      <div class="timer__controls">
+        <button class="timer__button" type="button" data-action="stopwatch-lap-reset" title="L, or R to reset">
+          Lap
+        </button>
+        <button class="timer__button timer__button--primary" type="button" data-action="stopwatch-toggle" title="Space">
+          Start
+        </button>
+      </div>
+    </div>
+    <div class="timer__side">
+      <ol class="timer__laps" reversed aria-label="Laps"></ol>
+    </div>
+  </section>
+
+  <p class="timer__status" role="status"></p>
+
+  <template class="timer__lap-template">
+    <li class="timer__lap">
+      <span class="timer__lap-name"></span>
+      <span class="timer__lap-split"></span>
+      <span class="timer__lap-total"></span>
+    </li>
+  </template>
+</div>

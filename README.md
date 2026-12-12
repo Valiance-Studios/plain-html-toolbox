@@ -8,6 +8,7 @@ A toolbox of small tools written in plain HTML, CSS, and TypeScript, with no UI 
 | ---------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | Calculator | `/calculator` | Basic and scientific views that adapt to the screen, with full keyboard support.                                                |
 | Notepad    | `/notepad`    | Text notes and sketches that save on the device as you go. Sketches respond to pen pressure and tilt, and export as PNG or SVG. |
+| Timer      | `/timer`      | A countdown timer with an alarm, and a stopwatch with laps. Both keep running while you use other tools.                        |
 
 ## Getting started
 
@@ -63,6 +64,14 @@ Functions apply to the number on the display, so `9` then `√` gives `3`.
 | `Ctrl+O` or `⌘O`                   | Import a text file as a new note                    |
 | `Ctrl+Z` or `⌘Z`                   | Undo, in a sketch                                   |
 | `Ctrl+Shift+Z`, `⌘⇧Z`, or `Ctrl+Y` | Redo, in a sketch                                   |
+
+## Timer keyboard shortcuts
+
+| Key     | Action                                         |
+| ------- | ---------------------------------------------- |
+| `Space` | Start, pause, or resume the timer or stopwatch |
+| `R`     | Reset                                          |
+| `L`     | Record a lap, in the stopwatch                 |
 
 ## License
 

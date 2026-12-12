@@ -8,7 +8,7 @@ Each tool follows "Adding a tool" in [CLAUDE.md](../CLAUDE.md), and gets its own
 
 1. ~~**Notepad.**~~ Shipped, along with the shared storage and file access that later tools reuse.
 2. ~~**Doodlepad.**~~ Shipped as the notepad's sketch notes, rendered on a 2D canvas for now. A WebGPU renderer is still to do.
-3. **Timer and stopwatch.** Quick to build, and used every day.
+3. ~~**Timer and stopwatch.**~~ Shipped. A Pomodoro mode is still to do.
 4. **Compass and bubble level.** Built together, sharing the sensor and permission code.
 
 After those, pick from the other ideas below by interest.
@@ -38,20 +38,20 @@ Shipped as **sketch notes** in the notepad rather than as a separate tool, so dr
 
 ## Other ideas
 
-| Tool                               | What it needs                                                                                                                    | Effort and limits                                                                            |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| **Timer, stopwatch, and Pomodoro** | Accurate timing from timestamps, not counted ticks. Wake Lock to keep the screen on, and a sound or notification when time's up. | Easy. Used a lot.                                                                            |
-| **Unit converter**                 | Length, weight, temperature, volume, and cooking measures. Currency would need an exchange rate source.                          | Easy to medium. Can reuse the calculator's engine for typed expressions.                     |
-| **Bubble level**                   | The same orientation sensor and permission code as the compass. The bubble moves with CSS transforms.                            | Easy once the compass exists. Phones only.                                                   |
-| **Metronome**                      | Web Audio, with sounds scheduled ahead on the audio clock so the beat stays steady.                                              | Easy to medium.                                                                              |
-| **Tuner**                          | Web Audio and the microphone, with pitch detection.                                                                              | Medium. Needs the shared permission screen.                                                  |
-| **Colour picker**                  | Colour inputs, conversion between formats (hex, RGB, HSL, OKLCH), and contrast ratios. `EyeDropper` picks from the screen.       | Easy. The screen eyedropper only works in Chrome and Edge.                                   |
-| **QR code generator and scanner**  | A QR encoder. Scanning needs the camera, and `BarcodeDetector` or a decoding library.                                            | Generating is easy and works everywhere. Scanning needs a library outside Chrome on Android. |
-| **Dice roller and random picker**  | `crypto.getRandomValues()`.                                                                                                      | Easy.                                                                                        |
-| **Tally counter**                  | Large touch targets, and a saved count.                                                                                          | Easy.                                                                                        |
-| **Password generator**             | `crypto.getRandomValues()`, and the async clipboard API to copy.                                                                 | Easy.                                                                                        |
-| **World clock**                    | `Temporal` and `Intl` time zones.                                                                                                | Easy.                                                                                        |
-| **Developer tools**                | JSON formatter, Base64 and URL encoding, a regex tester.                                                                         | Easy each. Useful to developers, less so to a general audience.                              |
+| Tool                              | What it needs                                                                                                              | Effort and limits                                                                            |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| **Pomodoro**                      | A mode for the timer that alternates work and break countdowns, reusing its `Countdown`, alarm, and wake lock.             | Easy, now that the timer exists.                                                             |
+| **Unit converter**                | Length, weight, temperature, volume, and cooking measures. Currency would need an exchange rate source.                    | Easy to medium. Can reuse the calculator's engine for typed expressions.                     |
+| **Bubble level**                  | The same orientation sensor and permission code as the compass. The bubble moves with CSS transforms.                      | Easy once the compass exists. Phones only.                                                   |
+| **Metronome**                     | Web Audio, with sounds scheduled ahead on the audio clock so the beat stays steady.                                        | Easy to medium.                                                                              |
+| **Tuner**                         | Web Audio and the microphone, with pitch detection.                                                                        | Medium. Needs the shared permission screen.                                                  |
+| **Colour picker**                 | Colour inputs, conversion between formats (hex, RGB, HSL, OKLCH), and contrast ratios. `EyeDropper` picks from the screen. | Easy. The screen eyedropper only works in Chrome and Edge.                                   |
+| **QR code generator and scanner** | A QR encoder. Scanning needs the camera, and `BarcodeDetector` or a decoding library.                                      | Generating is easy and works everywhere. Scanning needs a library outside Chrome on Android. |
+| **Dice roller and random picker** | `crypto.getRandomValues()`.                                                                                                | Easy.                                                                                        |
+| **Tally counter**                 | Large touch targets, and a saved count.                                                                                    | Easy.                                                                                        |
+| **Password generator**            | `crypto.getRandomValues()`, and the async clipboard API to copy.                                                           | Easy.                                                                                        |
+| **World clock**                   | `Temporal` and `Intl` time zones.                                                                                          | Easy.                                                                                        |
+| **Developer tools**               | JSON formatter, Base64 and URL encoding, a regex tester.                                                                   | Easy each. Useful to developers, less so to a general audience.                              |
 
 ## Shell work
 
