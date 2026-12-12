@@ -1,0 +1,149 @@
+@layer tools {
+  /* The dial and readout, centred, or side by side on short, wide stages. A notice replaces them where needed. */
+  .compass {
+    --compass-north: light-dark(#c62828, #ff6b6b);
+
+    display: grid;
+    box-sizing: border-box;
+    min-block-size: 100cqh;
+    padding: 16px max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom))
+      max(16px, env(safe-area-inset-left));
+    color: var(--color-text);
+    font-family: var(--font-ui);
+  }
+
+  .compass__content {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 20px;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .compass__notice {
+    display: grid;
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  .compass__dial {
+    --dial: max(12rem, min(88cqi, 100cqh - 13rem, 30rem));
+
+    position: relative;
+    display: grid;
+    place-items: center;
+    inline-size: var(--dial);
+    block-size: var(--dial);
+
+    /* A turned square's corners reach outside it, which would make the stage scroll. */
+    overflow: clip;
+  }
+
+  /* Turned by the heading. The GPU composites the rotation. */
+  .compass__card {
+    inline-size: 100%;
+    block-size: 100%;
+    rotate: var(--compass-rotation, 0deg);
+  }
+
+  .compass__rim {
+    fill: var(--color-surface);
+    stroke: var(--color-border);
+    stroke-width: 1.5;
+  }
+
+  .compass__tick {
+    stroke: var(--color-text-muted);
+    stroke-width: 1;
+  }
+
+  .compass__tick--major {
+    stroke: var(--color-text);
+    stroke-width: 1.75;
+  }
+
+  .compass__label {
+    fill: var(--color-text-muted);
+    font-size: 9px;
+    text-anchor: middle;
+    dominant-baseline: central;
+  }
+
+  .compass__label--cardinal {
+    fill: var(--color-text);
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  .compass__label--north {
+    fill: var(--compass-north);
+  }
+
+  /* The fixed mark the heading is read against, at the top of the screen. */
+  .compass__lubber {
+    position: absolute;
+    inset-block-start: 0;
+    inline-size: calc(var(--dial) * 0.08);
+    fill: var(--color-accent);
+  }
+
+  .compass__centre {
+    position: absolute;
+    inline-size: calc(var(--dial) * 0.1);
+    stroke: var(--color-text-muted);
+    stroke-width: 1.5;
+  }
+
+  .compass__readout {
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+    text-align: center;
+
+    & p {
+      margin: 0;
+    }
+  }
+
+  .compass__heading {
+    font-size: 2.5rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .compass__direction {
+    font-size: 1.125rem;
+  }
+
+  .compass__hint {
+    color: var(--color-accent);
+    font-weight: 600;
+    text-wrap: balance;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .compass__note {
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+  }
+
+  @container toolbox-stage (aspect-ratio > 5 / 4) and (height <= 520px) and (width >= 440px) {
+    .compass__content {
+      grid-auto-flow: column;
+      align-items: center;
+      gap: 32px;
+    }
+
+    .compass__dial {
+      --dial: max(10rem, min(100cqh - 3rem, 55cqi));
+    }
+  }
+}

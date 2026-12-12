@@ -9,7 +9,7 @@ Each tool follows "Adding a tool" in [CLAUDE.md](../CLAUDE.md), and gets its own
 1. ~~**Notepad.**~~ Shipped, along with the shared storage and file access that later tools reuse.
 2. ~~**Doodlepad.**~~ Shipped as the notepad's sketch notes, rendered on a 2D canvas for now. A WebGPU renderer is still to do.
 3. ~~**Timer and stopwatch.**~~ Shipped. A Pomodoro mode is still to do.
-4. **Compass and bubble level.** Built together, sharing the sensor and permission code.
+4. ~~**Compass and bubble level.**~~ Shipped as two tools sharing the sensor code in `lib/orientation.ts` and the permission screen.
 
 After those, pick from the other ideas below by interest.
 
@@ -31,10 +31,10 @@ Shipped as **sketch notes** in the notepad rather than as a separate tool, so dr
 
 ### Compass
 
-- Heading from the phone's orientation sensor: `deviceorientationabsolute` on Android, and `webkitCompassHeading` on iOS.
-- iOS only grants sensor access after a tap, through `DeviceOrientationEvent.requestPermission()`, which needs the shared permission screen in [Shell work](#shell-work).
-- Laptops and desktops have no compass, so it needs a clear "not available on this device" state.
-- The dial rotates with CSS transforms, which the GPU composites.
+Shipped, along with the bubble level. See "The compass and the level" in [ARCHITECTURE.md](../ARCHITECTURE.md). What's left:
+
+- **Testing on real phones**, which device emulation can't cover: the heading against a real compass on Android and iOS, the permission flow in Safari, and the level's direction when the screen's rotation is locked.
+- **True north** would need the magnetic declination for the device's location, which needs the location and a model of the Earth's field.
 
 ## Other ideas
 
@@ -42,7 +42,6 @@ Shipped as **sketch notes** in the notepad rather than as a separate tool, so dr
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | **Pomodoro**                      | A mode for the timer that alternates work and break countdowns, reusing its `Countdown`, alarm, and wake lock.             | Easy, now that the timer exists.                                                             |
 | **Unit converter**                | Length, weight, temperature, volume, and cooking measures. Currency would need an exchange rate source.                    | Easy to medium. Can reuse the calculator's engine for typed expressions.                     |
-| **Bubble level**                  | The same orientation sensor and permission code as the compass. The bubble moves with CSS transforms.                      | Easy once the compass exists. Phones only.                                                   |
 | **Metronome**                     | Web Audio, with sounds scheduled ahead on the audio clock so the beat stays steady.                                        | Easy to medium.                                                                              |
 | **Tuner**                         | Web Audio and the microphone, with pitch detection.                                                                        | Medium. Needs the shared permission screen.                                                  |
 | **Colour picker**                 | Colour inputs, conversion between formats (hex, RGB, HSL, OKLCH), and contrast ratios. `EyeDropper` picks from the screen. | Easy. The screen eyedropper only works in Chrome and Edge.                                   |
@@ -60,5 +59,5 @@ Changes the shell will need as these tools arrive. Do each with the first tool t
 - ~~**Shared storage.**~~ Done with the notepad: each tool gets a `ToolStore` in its mount context, backed by a swappable `StorageBackend`, which is IndexedDB for now. See "Saving data" in [ARCHITECTURE.md](../ARCHITECTURE.md).
 - ~~**Saving before a switch.**~~ Decided with the notepad: `destroy()` stays synchronous. Tools save as they go and start any pending save in `destroy()`, which IndexedDB finishes after the tool is gone.
 - **SQLite storage, for comparison.** A second `StorageBackend` using SQLite compiled to WebAssembly (`@sqlite.org/sqlite-wasm`, stored in the Origin Private File System from a worker), and a setting in the panel to switch between it and IndexedDB. Mostly for the experience of comparing them: it adds the toolbox's first runtime dependency and about 1 MB of WebAssembly, and switching needs a decision about moving existing data across.
-- **Permission screen.** A shared "tap to enable" state for tools that use sensors, the microphone, or the camera, since browsers only ask for permission after a tap. Needed by the compass.
+- ~~**Permission screen.**~~ Done with the compass: `askPermission` in `src/shell/notice.ts` shows a card that explains why a tool wants access, with a button that asks.
 - **Offline and installable.** A web app manifest and a service worker, so the toolbox can be installed and used offline. Worth doing once the notepad and doodlepad keep data on the device.

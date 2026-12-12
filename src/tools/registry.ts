@@ -1,6 +1,8 @@
 import type {ToolDefinition} from './types';
 
 import calculatorIcon from './calculator/icon.svg?raw';
+import compassIcon from './compass/icon.svg?raw';
+import levelIcon from './level/icon.svg?raw';
 import notepadIcon from './notepad/icon.svg?raw';
 import timerIcon from './timer/icon.svg?raw';
 
@@ -26,5 +28,17 @@ export const TOOLS: readonly ToolDefinition[] = [
     name: 'Timer',
     icon: timerIcon,
     load: () => import('./timer'),
+  },
+  {
+    id: 'compass',
+    name: 'Compass',
+    icon: compassIcon,
+    load: () => import('./compass'),
+  },
+  {
+    id: 'level',
+    name: 'Level',
+    icon: levelIcon,
+    load: () => import('./level'),
   },
 ];
