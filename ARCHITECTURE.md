@@ -1,6 +1,6 @@
 # Architecture
 
-A static, single-page toolbox built with plain HTML, CSS, and TypeScript, using Vite+ to build. It has no runtime dependencies, no UI framework, and no backend. A small shell shows one tool at a time, and each tool is a self-contained folder under `src/tools/`. This document describes how the code fits together. For how to work on it, see [CLAUDE.md](CLAUDE.md).
+A static, single-page toolbox built with plain HTML, CSS, and TypeScript, using Vite+ to build. It has no runtime dependencies, no UI framework, and no backend of its own. The weather tool is the only part that uses the network, fetching forecasts from Open-Meteo. A small shell shows one tool at a time, and each tool is a self-contained folder under `src/tools/`. This document describes how the code fits together. For how to work on it, see [CLAUDE.md](CLAUDE.md).
 
 ## Overview
 
@@ -54,6 +54,7 @@ flowchart LR
 | `src/tools/timer/`              | The timer and stopwatch. See [The timer](#the-timer).                                                                                                                                                                                           |
 | `src/tools/compass/`            | The compass. See [The compass and the level](#the-compass-and-the-level).                                                                                                                                                                       |
 | `src/tools/level/`              | The bubble level. See [The compass and the level](#the-compass-and-the-level).                                                                                                                                                                  |
+| `src/tools/weather/`            | The weather. See [The weather](#the-weather).                                                                                                                                                                                                   |
 | `lib/dom.ts`                    | `requireElement`, which finds an element in the app's own markup or throws, naming the selector.                                                                                                                                                |
 | `lib/orientation.ts`            | The orientation sensor: asking for access, listening for readings or deciding there's no sensor, and the geometry the compass and the level share.                                                                                              |
 | `lib/guards.ts`                 | `isOneOf`, which checks that a value, such as a stored setting or a radio button's value, is one of a list.                                                                                                                                     |
@@ -411,6 +412,39 @@ flowchart TD
 - **Two levels in one.** Lying within 45° of flat, it's a round surface level, showing tilt across each axis and in total. Stood up beyond 55°, it's a straight edge level along the edge nearest the ground. Between the two it keeps whichever it was, so it doesn't flicker at the boundary.
 - **The bubble floats to the higher side** and reaches the end of its vial at 10°. Within 0.5° counts as level, and turns the vial and readout green.
 - **Set zero** makes the current position read as level, for a phone that rocks on its camera, or to compare one surface with another. The surface and edge levels each have their own zero. It's kept in the tool's store, and **Clear zero** removes it.
+
+## The weather
+
+The weather shows the forecast for the device's location or a place found by name, from [Open-Meteo](https://open-meteo.com), which needs no account or key and allows requests from any site. Its free API is for non-commercial use, and its data needs crediting, which the footer does.
+
+| File                | Responsibility                                                                                                             |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `weather.html`      | The place button and its popover, the welcome, the forecast, the footer, the list item `<template>`s, and the icon sprite. |
+| `index.ts`          | `mount()`: inserts the markup, creates a `WeatherUI`, and offers the units as an option.                                   |
+| `weatherUIClass.ts` | `WeatherUI`: choosing places, fetching and keeping forecasts, and rendering them.                                          |
+| `openMeteo.ts`      | Open-Meteo's URLs, fetching, and checking its responses into the tool's types. No DOM.                                     |
+| `conditions.ts`     | Weather codes as words and icons, units, and the place's local times. No DOM.                                              |
+| `places.ts`         | Saved places, and the device's location through the Geolocation API.                                                       |
+| `testForecast.ts`   | Sample Open-Meteo responses for the tests.                                                                                 |
+| `weather.css`       | Its layouts, the popover, and the week's temperature bars.                                                                 |
+
+```mermaid
+flowchart LR
+  ui["WeatherUI"] -- "search" --> geocoding["Open-Meteo<br/>geocoding API"]
+  ui -- "Use my location" --> geo["Geolocation API"]
+  geo -- "rounded coordinates" --> ui
+  ui -- "coordinates" --> forecastApi["Open-Meteo<br/>forecast API"]
+  forecastApi -- "JSON" --> parse["parseForecast"]
+  parse --> render["Now, 24 hours, 7 days"]
+  ui -- "places, current, units,<br/>last forecast" --> store["ToolStore"]
+```
+
+- **Privacy:** nothing is fetched until a place is chosen. The welcome and the popover say that searches and the location go to Open-Meteo, before the browser asks for the location. Coordinates are rounded to two decimal places, about a kilometre, before they're kept or sent. "My location" is found again only when chosen again, so the browser asks no more often than needed.
+- **Fetching:** each request can be cancelled, so choosing another place mid-request drops the old one, and times out after 15 seconds. Any failure, including a response that isn't the expected shape, shows in the status line.
+- **Keeping the forecast:** the last forecast is stored as Open-Meteo sent it, with when it was fetched, and checked by the same parser when it's read back. It shows at once on the next visit, even offline. It's fetched again when it's 15 minutes old, on opening the tool or returning to the page, or with the refresh button. If that fails, the status line says how old the shown forecast is.
+- **Units** are metric from Open-Meteo, and converted for display, so switching between °C and km/h and °F and mph is instant and needs no new request. The default is imperial where the reader's locale is in the US, Liberia, or Myanmar, and metric elsewhere.
+- **Times** are the place's own wall-clock times, which Open-Meteo sends without an offset. They're formatted as UTC from a `Date` built from their fields, so they show the place's time wherever the reader is.
+- **Places** are saved newest first, up to 12, each with Open-Meteo's id, and can be forgotten from the popover.
 
 ## Deployment
 

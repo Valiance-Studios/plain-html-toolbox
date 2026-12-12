@@ -1,0 +1,209 @@
+<div class="weather">
+  <header class="weather__header">
+    <button
+      id="weather-places-button"
+      class="weather__place-button"
+      type="button"
+      commandfor="weather-places"
+      command="toggle-popover"
+    >
+      <span class="weather__place-name">Choose a place</span>
+      <svg class="weather__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" /></svg>
+    </button>
+    <button
+      class="weather__icon-button"
+      type="button"
+      data-action="refresh"
+      aria-label="Refresh the forecast"
+      title="Refresh"
+      hidden
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" /></svg>
+    </button>
+
+    <div id="weather-places" class="weather__popover" popover>
+      <form class="weather__search" role="search">
+        <label class="weather__visually-hidden" for="weather-search">Search for a place</label>
+        <input
+          id="weather-search"
+          class="weather__search-input"
+          type="search"
+          name="query"
+          placeholder="Search for a city or town"
+          autocomplete="off"
+          enterkeyhint="search"
+          required
+          autofocus
+        />
+        <button class="weather__button" type="submit">Search</button>
+      </form>
+      <p class="weather__search-status" role="status"></p>
+      <ul class="weather__results" aria-label="Search results"></ul>
+      <button class="weather__popover-item weather__popover-item--locate" type="button" data-action="locate">
+        Use my location
+      </button>
+      <h2 id="weather-saved-title" class="weather__popover-title" hidden>Saved places</h2>
+      <ul class="weather__saved" aria-labelledby="weather-saved-title"></ul>
+      <p class="weather__privacy">
+        Searches and your location go to Open-Meteo, to look up the weather. Places you choose stay on this device.
+      </p>
+    </div>
+  </header>
+
+  <section class="weather__welcome">
+    <h2 class="weather__welcome-title">Weather for anywhere</h2>
+    <p class="weather__welcome-text">
+      Search for a place, or use your location. Your location is only used to look up its weather, through Open-Meteo.
+    </p>
+    <div class="weather__welcome-actions">
+      <button class="weather__button" type="button" commandfor="weather-places" command="show-popover">
+        Search for a place
+      </button>
+      <button class="weather__button weather__button--primary" type="button" data-action="locate">
+        Use my location
+      </button>
+    </div>
+  </section>
+
+  <div class="weather__forecast" hidden>
+    <section class="weather__now" aria-labelledby="weather-now-title">
+      <h2 id="weather-now-title" class="weather__visually-hidden">Now</h2>
+      <svg class="weather__icon weather__icon--now" aria-hidden="true"><use /></svg>
+      <p class="weather__temperature"></p>
+      <p class="weather__condition"></p>
+      <p class="weather__range"></p>
+      <dl class="weather__details">
+        <div class="weather__detail">
+          <dt>Feels like</dt>
+          <dd class="weather__feels-like"></dd>
+        </div>
+        <div class="weather__detail">
+          <dt>Wind</dt>
+          <dd class="weather__wind"></dd>
+        </div>
+        <div class="weather__detail">
+          <dt>Humidity</dt>
+          <dd class="weather__humidity"></dd>
+        </div>
+        <div class="weather__detail">
+          <dt>Precipitation</dt>
+          <dd class="weather__precipitation"></dd>
+        </div>
+        <div class="weather__detail">
+          <dt>Sunrise</dt>
+          <dd class="weather__sunrise"></dd>
+        </div>
+        <div class="weather__detail">
+          <dt>Sunset</dt>
+          <dd class="weather__sunset"></dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="weather__section weather__section--hourly" aria-labelledby="weather-hourly-title">
+      <h2 id="weather-hourly-title" class="weather__section-title">Next 24 hours</h2>
+      <ol class="weather__hours" tabindex="0" aria-labelledby="weather-hourly-title"></ol>
+    </section>
+
+    <section class="weather__section weather__section--daily" aria-labelledby="weather-daily-title">
+      <h2 id="weather-daily-title" class="weather__section-title">7 days</h2>
+      <ol class="weather__days"></ol>
+    </section>
+  </div>
+
+  <footer class="weather__footer">
+    <p class="weather__status" role="status"></p>
+    <p class="weather__credit">
+      Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>
+    </p>
+  </footer>
+
+  <template class="weather__hour-template">
+    <li class="weather__hour">
+      <span class="weather__hour-time"></span>
+      <svg class="weather__icon" role="img">
+        <title></title>
+        <use />
+      </svg>
+      <span class="weather__hour-temperature"></span>
+      <span class="weather__chance"></span>
+    </li>
+  </template>
+
+  <template class="weather__day-template">
+    <li class="weather__day">
+      <span class="weather__day-name"></span>
+      <svg class="weather__icon" role="img">
+        <title></title>
+        <use />
+      </svg>
+      <span class="weather__chance"></span>
+      <span class="weather__day-low"></span>
+      <span class="weather__day-bar" aria-hidden="true"><span class="weather__day-fill"></span></span>
+      <span class="weather__day-high"></span>
+    </li>
+  </template>
+
+  <template class="weather__result-template">
+    <li>
+      <button class="weather__popover-item weather__place" type="button">
+        <span class="weather__place-title"></span>
+        <span class="weather__place-detail"></span>
+      </button>
+    </li>
+  </template>
+
+  <template class="weather__saved-template">
+    <li class="weather__saved-item">
+      <button class="weather__popover-item weather__place" type="button">
+        <span class="weather__place-title"></span>
+        <span class="weather__place-detail"></span>
+      </button>
+      <button class="weather__remove" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+    </li>
+  </template>
+
+  <svg class="weather__sprite" aria-hidden="true">
+    <symbol id="weather-icon-clear" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="4" />
+      <path
+        d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"
+      />
+    </symbol>
+    <symbol id="weather-icon-clear-night" viewBox="0 0 24 24">
+      <path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z" />
+    </symbol>
+    <symbol id="weather-icon-partly" viewBox="0 0 24 24">
+      <path d="M8.5 3v1.2M3.3 8.5h1.2M4.8 4.8l.85.85M12.2 4.8l-.85.85M5.3 11.6a3.5 3.5 0 0 1 6.5-2.9" />
+      <path d="M8.5 20h9a3.5 3.5 0 0 0 .4-6.98 5 5 0 0 0-9.5 1.2A2.9 2.9 0 0 0 8.5 20z" />
+    </symbol>
+    <symbol id="weather-icon-partly-night" viewBox="0 0 24 24">
+      <path d="M11 8.5A4 4 0 0 1 6 3.5a4 4 0 1 0 5 5z" />
+      <path d="M8.5 20h9a3.5 3.5 0 0 0 .4-6.98 5 5 0 0 0-9.5 1.2A2.9 2.9 0 0 0 8.5 20z" />
+    </symbol>
+    <symbol id="weather-icon-cloudy" viewBox="0 0 24 24">
+      <path d="M7 19h10.5a4 4 0 0 0 .5-7.97 6 6 0 0 0-11.6 1.17A3.4 3.4 0 0 0 7 19z" />
+    </symbol>
+    <symbol id="weather-icon-fog" viewBox="0 0 24 24">
+      <path d="M7 12h10.5a3.5 3.5 0 0 0 .3-6.98 5 5 0 0 0-9.8 1.18A2.9 2.9 0 0 0 7 12zM4 15.5h16M6 19h12" />
+    </symbol>
+    <symbol id="weather-icon-drizzle" viewBox="0 0 24 24">
+      <path d="M7 14h10.5a3.5 3.5 0 0 0 .3-6.98 5 5 0 0 0-9.8 1.18A2.9 2.9 0 0 0 7 14z" />
+      <path d="M8 17.5v.5M12 17.5v.5M16 17.5v.5M10 20.5v.5M14 20.5v.5" />
+    </symbol>
+    <symbol id="weather-icon-rain" viewBox="0 0 24 24">
+      <path d="M7 14h10.5a3.5 3.5 0 0 0 .3-6.98 5 5 0 0 0-9.8 1.18A2.9 2.9 0 0 0 7 14z" />
+      <path d="M8.5 17l-1 3.5M12.5 17l-1 3.5M16.5 17l-1 3.5" />
+    </symbol>
+    <symbol id="weather-icon-snow" viewBox="0 0 24 24">
+      <path d="M7 14h10.5a3.5 3.5 0 0 0 .3-6.98 5 5 0 0 0-9.8 1.18A2.9 2.9 0 0 0 7 14z" />
+      <path class="weather__flakes" d="M8 17.5h.01M12 17.5h.01M16 17.5h.01M10 20.5h.01M14 20.5h.01" />
+    </symbol>
+    <symbol id="weather-icon-thunder" viewBox="0 0 24 24">
+      <path d="M7 14h10.5a3.5 3.5 0 0 0 .3-6.98 5 5 0 0 0-9.8 1.18A2.9 2.9 0 0 0 7 14z" />
+      <path d="M12.5 15l-2 3.5h3l-2 3.5" />
+    </symbol>
+  </svg>
+</div>

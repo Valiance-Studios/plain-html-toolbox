@@ -11,6 +11,8 @@ Each tool follows "Adding a tool" in [CLAUDE.md](../CLAUDE.md), and gets its own
 3. ~~**Timer and stopwatch.**~~ Shipped. A Pomodoro mode is still to do.
 4. ~~**Compass and bubble level.**~~ Shipped as two tools sharing the sensor code in `lib/orientation.ts` and the permission screen.
 
+5. ~~**Weather.**~~ Shipped, from Open-Meteo, with no account or key.
+
 After those, pick from the other ideas below by interest.
 
 ## Requested tools
@@ -35,6 +37,14 @@ Shipped, along with the bubble level. See "The compass and the level" in [ARCHIT
 
 - **Testing on real phones**, which device emulation can't cover: the heading against a real compass on Android and iOS, the permission flow in Safari, and the level's direction when the screen's rotation is locked.
 - **True north** would need the magnetic declination for the device's location, which needs the location and a model of the Earth's field.
+
+### Weather
+
+Shipped. See "The weather" in [ARCHITECTURE.md](../ARCHITECTURE.md). What's left, if wanted:
+
+- **Commercial use**, if the toolbox ever needs it, means a paid Open-Meteo plan with its own API URL and key, or hosting Open-Meteo's open-source server.
+- **Severe weather alerts** aren't in Open-Meteo's free API.
+- **Naming "My location"** would need reverse geocoding, which Open-Meteo doesn't offer, so another service would learn the location too.
 
 ## Other ideas
 

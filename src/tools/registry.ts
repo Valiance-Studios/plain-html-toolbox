@@ -5,6 +5,7 @@ import compassIcon from './compass/icon.svg?raw';
 import levelIcon from './level/icon.svg?raw';
 import notepadIcon from './notepad/icon.svg?raw';
 import timerIcon from './timer/icon.svg?raw';
+import weatherIcon from './weather/icon.svg?raw';
 
 /**
  * Every tool in the toolbox, in the order the panel lists them. The first is the default.
@@ -40,5 +41,11 @@ export const TOOLS: readonly ToolDefinition[] = [
     name: 'Level',
     icon: levelIcon,
     load: () => import('./level'),
+  },
+  {
+    id: 'weather',
+    name: 'Weather',
+    icon: weatherIcon,
+    load: () => import('./weather'),
   },
 ];
